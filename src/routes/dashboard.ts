@@ -8,6 +8,8 @@ import type { ListingService, ListingUpdate } from '../services/ListingService.j
 import { summarizeAnalytics } from '../services/analytics.js';
 import type { TaskRow, TaskStoreLike } from '../services/TaskStore.js';
 import type { WalletService } from '../services/WalletService.js';
+import type { IdentityProof } from '../services/IdentityProof.js';
+import { RateLimiter } from '../services/RateLimiter.js';
 
 export interface DashboardDeps {
   config: Pick<Config, 'sessionJwtSecret'>;
@@ -15,6 +17,10 @@ export interface DashboardDeps {
   apiKeys: () => ApiKeyService;
   tasks: () => Pick<TaskStoreLike, 'listByDeveloper' | 'analytics'>;
   wallet: () => WalletService;
+  /** Studio passports: absent when the Gateway has no registry key source (the routes then answer 503). */
+  identityProof?: () => Pick<IdentityProof, 'verifyOwner' | 'verifyAgent'>;
+  /** Identity checks per developer; defaults to 10 a minute. */
+  verifyLimiter?: RateLimiter;
 }
 
 /** M4.9: task history rows. Payloads (`input`, `output`) stay in the Gateway; the table only needs metadata. */
@@ -123,6 +129,29 @@ const developerOf = (req: Request): string => {
 export function createDashboardRouter(deps: DashboardDeps): Router {
   const router = Router();
   router.use(createSessionAuth(() => deps.config.sessionJwtSecret));
+  // Identity checks call the registry and sign with a developer key: 10 a minute per developer is plenty for a person.
+  const verifyLimiter = deps.verifyLimiter ?? new RateLimiter({ perMinute: 10, burst: 10 });
+  const limitVerify = (req: Request, res: import('express').Response): void => {
+    const d = verifyLimiter.take(developerOf(req));
+    if (d.allowed) return;
+    res.setHeader('Retry-After', String(d.retryAfterSec));
+    throw new ApiError('RATE_LIMITED', `Too many identity checks: retry in ${d.retryAfterSec} s`, { retryAfterSec: d.retryAfterSec });
+  };
+  const proofs = () => {
+    if (!deps.identityProof) throw new ApiError('GATEWAY_UNAVAILABLE', 'Identity checks are not configured on this Gateway');
+    return deps.identityProof();
+  };
+
+  // Studio passports (docs/studio/DESIGN.md §5). Read-only: they verify, they never change anything.
+  router.post('/identity/verify', async (req, res) => {
+    limitVerify(req, res);
+    res.json(await proofs().verifyOwner(developerOf(req)));
+  });
+
+  router.post('/listings/:id/identity/verify', async (req, res) => {
+    limitVerify(req, res);
+    res.json(await proofs().verifyAgent(developerOf(req), req.params.id as string));
+  });
 
   router.post('/listings', async (req, res) => {
     const listing = await deps.listings().create(developerOf(req), parseNewListing(req.body));

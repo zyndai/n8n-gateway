@@ -76,6 +76,17 @@ export class ProvisionService {
     this.log = deps.log ?? console;
   }
 
+  /**
+   * Read-only: the developer this Supabase user already has, with a handle, or null. Never creates anything and
+   * never calls the registry. Studio asks before it provisions, so a person who already has an identity (from the
+   * dashboard or an earlier Studio sign-in) keeps their handle.
+   */
+  async lookup(userId: string): Promise<{ developerId: string; handle: string; name: string } | null> {
+    const dev = await this.deps.directory.findByUserId(userId);
+    if (!dev?.username) return null;
+    return { developerId: dev.developerId, handle: dev.username, name: dev.name };
+  }
+
   async provision(userId: string, name: string): Promise<ProvisionedDeveloper> {
     const previous = this.inFlight.get(userId) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(() => this.provisionNow(userId, name));

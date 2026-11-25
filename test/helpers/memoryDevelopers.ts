@@ -7,6 +7,9 @@ export class MemoryDevelopers implements DeveloperDirectory {
   async findByUserId(userId: string) {
     return this.byUser.get(userId);
   }
+  async findByDeveloperId(developerId: string) {
+    return [...this.byUser.values()].find((d) => d.developerId === developerId);
+  }
   async insert(dev: NewDeveloper) {
     if (this.byUser.has(dev.userId)) throw new DuplicateDeveloperError();
     const row = { ...dev, username: null };

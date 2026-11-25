@@ -31,6 +31,8 @@ export class DuplicateDeveloperError extends Error {
 
 export interface DeveloperDirectory {
   findByUserId(userId: string): Promise<DeveloperRecord | undefined>;
+  /** Read-only: the developer with this registry id (Studio's identity checks). */
+  findByDeveloperId(developerId: string): Promise<DeveloperRecord | undefined>;
   /** Insert a developer with no handle. Throws DuplicateDeveloperError when the user already has one. */
   insert(dev: NewDeveloper): Promise<DeveloperRecord>;
   usernameTaken(username: string): Promise<boolean>;
@@ -63,6 +65,11 @@ export class DeveloperStore implements DeveloperDirectory {
 
   async findByUserId(userId: string): Promise<DeveloperRecord | undefined> {
     const [row] = await this.db.select(columns).from(developerKey).where(eq(developerKey.userId, userId)).limit(1);
+    return row;
+  }
+
+  async findByDeveloperId(developerId: string): Promise<DeveloperRecord | undefined> {
+    const [row] = await this.db.select(columns).from(developerKey).where(eq(developerKey.developerId, developerId)).limit(1);
     return row;
   }
 

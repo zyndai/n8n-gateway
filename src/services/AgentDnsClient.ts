@@ -30,6 +30,23 @@ export interface EntityRecord {
   status?: string;
   entity_url?: string;
   name?: string;
+  /** The developer who registered it, when the registry says. */
+  developer_id?: string;
+}
+
+/** What `GET /v1/developers/{id}` returns, as far as identity checks need it. */
+export interface DeveloperRecord {
+  developer_id?: string;
+  public_key?: string;
+  name?: string;
+}
+
+/** What `GET /v1/handles/{handle}` returns. `verified` is the registry's self-asserted flag and is never trusted. */
+export interface HandleRecord {
+  handle?: string;
+  developer_id?: string;
+  developer_name?: string;
+  verified?: boolean;
 }
 
 /** What the registry returns when an admin approves a developer: the key is encrypted under SHA-256(state). */
@@ -55,6 +72,8 @@ export interface SearchQuery {
 }
 
 const TIMEOUT_MS = 10_000;
+/** Identity checks must answer quickly (DESIGN §4.4): a slow registry reads as "couldn't check right now". */
+export const LOOKUP_TIMEOUT_MS = 5_000;
 
 /** Thin AgentDNS HTTP client (M0.11 shapes: POST /v1/entities, GET /v1/entities/{id}, WS /v1/entities/{id}/ws). */
 export class AgentDnsClient {
@@ -77,10 +96,24 @@ export class AgentDnsClient {
   }
 
   /** GET /v1/entities/{id}; null on 404. */
-  async getEntity(entityId: string): Promise<EntityRecord | null> {
+  async getEntity(entityId: string, timeoutMs?: number): Promise<EntityRecord | null> {
+    return this.getOrNull<EntityRecord>(`/v1/entities/${encodeURIComponent(entityId)}`, timeoutMs);
+  }
+
+  /** GET /v1/developers/{id}; null on 404. */
+  async getDeveloper(developerId: string, timeoutMs?: number): Promise<DeveloperRecord | null> {
+    return this.getOrNull<DeveloperRecord>(`/v1/developers/${encodeURIComponent(developerId)}`, timeoutMs);
+  }
+
+  /** GET /v1/handles/{handle}; null on 404. */
+  async getHandle(handle: string, timeoutMs?: number): Promise<HandleRecord | null> {
+    return this.getOrNull<HandleRecord>(`/v1/handles/${encodeURIComponent(handle)}`, timeoutMs);
+  }
+
+  private async getOrNull<T>(path: string, timeoutMs?: number): Promise<T | null> {
     try {
-      const res = await this.request('GET', `/v1/entities/${encodeURIComponent(entityId)}`);
-      return (await res.json()) as EntityRecord;
+      const res = await this.request('GET', path, undefined, undefined, timeoutMs);
+      return (await res.json()) as T;
     } catch (err) {
       if (err instanceof AgentDnsError && err.status === 404) return null;
       throw err;
@@ -121,14 +154,14 @@ export class AgentDnsClient {
     await this.request('POST', `/v1/handles/${encodeURIComponent(handle)}/verify`, { method: 'github', proof: handle });
   }
 
-  private async request(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<Response> {
+  private async request(method: string, path: string, body?: unknown, headers?: Record<string, string>, timeoutMs: number = TIMEOUT_MS): Promise<Response> {
     let res: Response;
     try {
       res = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
         headers: body === undefined && !headers ? undefined : { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       throw new AgentDnsError(`AgentDNS unreachable: ${(err as Error).message}`, undefined);

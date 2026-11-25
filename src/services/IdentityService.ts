@@ -100,6 +100,30 @@ function rfc3339(now: Date): string {
   return now.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/**
+ * Port of agent-dns `identity.VerifyDerivationProof`: the developer's signature over
+ * `agentPublicKey || uint32_be(entity_index)` must verify with `developer_public_key`. False for anything that does
+ * not verify or cannot be decoded (never throws).
+ */
+export function verifyDerivationProof(proof: DerivationProof, agentPublicKey: string): boolean {
+  try {
+    if (!Number.isInteger(proof.entity_index) || proof.entity_index < 0 || proof.entity_index > 0xffffffff) return false;
+    if (!proof.developer_signature.startsWith(ED25519_PREFIX)) return false;
+    const agentPub = new Uint8Array(Buffer.from(stripPrefix(agentPublicKey), 'base64'));
+    const devPub = new Uint8Array(Buffer.from(stripPrefix(proof.developer_public_key), 'base64'));
+    const signature = new Uint8Array(Buffer.from(stripPrefix(proof.developer_signature), 'base64'));
+    if (agentPub.length !== 32 || devPub.length !== 32 || signature.length !== 64) return false;
+    return ed25519.verify(signature, concat(agentPub, uint32be(proof.entity_index)), devPub);
+  } catch {
+    return false;
+  }
+}
+
+/** `zns:dev:` + first 16 bytes of SHA-256(public key), hex: how a developer id follows from the developer's key. */
+export function developerIdFor(publicKey: Uint8Array): string {
+  return `zns:dev:${bytesToHex(sha256(publicKey).slice(0, 16))}`;
+}
+
 export class IdentityService {
   private readonly cache = new Map<string, { developerId: string; keypair: Promise<Ed25519Keypair> }>();
 

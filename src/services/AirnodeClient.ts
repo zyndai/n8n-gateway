@@ -27,6 +27,11 @@ import { logPayment, usd, type PaymentLogger } from './paymentLog.js';
 export interface AirnodeConfig {
   /** Hostnames a listing URL may use. Default: AirnodeHub's `airnode-<name>.fly.dev`. */
   hostPattern: RegExp;
+  /**
+   * Hosts that serve every listing under one host, each at its own one-segment path
+   * (`https://airnodes.api3.org/aerodatabox/`). The path must be a plain slug; nothing else may follow it.
+   */
+  pathHosts: string[];
   /** The only token the Gateway will pay an Airnode in (aUSD on Base Sepolia by default). */
   asset: string;
   network: string;
@@ -42,6 +47,7 @@ export interface AirnodeConfig {
 
 export const DEFAULT_AIRNODE_CONFIG: AirnodeConfig = {
   hostPattern: /^airnode-[a-z0-9-]+\.fly\.dev$/,
+  pathHosts: ['airnodes.api3.org'],
   asset: '0xbeA34973e5f67F18F656A2C6070C64326C791808',
   network: 'eip155:84532',
   assetDecimals: 6,
@@ -232,7 +238,11 @@ export class AirnodeClient {
     this.log = deps.log ?? console;
   }
 
-  /** Canonical listing URL (`https://host/`), or BAD_REQUEST. Only allow-listed AirnodeHub hosts. */
+  /**
+   * Canonical listing URL, or BAD_REQUEST. Only allow-listed AirnodeHub hosts: `https://host/` for hosts matching
+   * `hostPattern`, and `https://host/<slug>/` for a host in `pathHosts`. Anything else (a port, user info, a query,
+   * a fragment, a deeper path, another host) is refused.
+   */
   listingUrl(raw: unknown): string {
     if (typeof raw !== 'string' || raw.length > 300) throw new ApiError('BAD_REQUEST', 'listingUrl must be a URL string');
     let u: URL;
@@ -241,11 +251,16 @@ export class AirnodeClient {
     } catch {
       throw new ApiError('BAD_REQUEST', 'listingUrl is not a valid URL');
     }
-    if (u.protocol !== 'https:' || u.username || u.password || u.port || (u.pathname !== '/' && u.pathname !== '') || u.search || u.hash) {
-      throw new ApiError('BAD_REQUEST', 'listingUrl must be an AirnodeHub listing root, e.g. https://airnode-gleif.fly.dev/');
+    const bad = () => new ApiError('BAD_REQUEST', 'listingUrl must be an AirnodeHub listing, e.g. https://airnode-gleif.fly.dev/ or https://airnodes.api3.org/aerodatabox/');
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) throw bad();
+    if (u.pathname === '/' || u.pathname === '') {
+      if (!this.deps.config.hostPattern.test(u.hostname)) throw new ApiError('BAD_REQUEST', `listingUrl host ${u.hostname} is not an allowed AirnodeHub listing`);
+      return `https://${u.hostname}/`;
     }
-    if (!this.deps.config.hostPattern.test(u.hostname)) throw new ApiError('BAD_REQUEST', `listingUrl host ${u.hostname} is not an allowed AirnodeHub listing`);
-    return `https://${u.hostname}/`;
+    const slug = /^\/([a-z0-9][a-z0-9-]{0,62})\/?$/.exec(u.pathname)?.[1];
+    if (!slug) throw bad();
+    if (!this.deps.config.pathHosts.includes(u.hostname)) throw new ApiError('BAD_REQUEST', `listingUrl host ${u.hostname} is not an allowed AirnodeHub listing`);
+    return `https://${u.hostname}/${slug}/`;
   }
 
   async call(key: AuthedApiKey, req: AirnodeCallRequest): Promise<AirnodeCallResult> {

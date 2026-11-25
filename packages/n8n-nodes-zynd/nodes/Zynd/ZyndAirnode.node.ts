@@ -7,8 +7,11 @@ type Operation = 'call' | 'verify';
 /** A decimal USD amount with at most 6 decimals, the Gateway's limit. */
 const USD = /^\d+(\.\d{1,6})?$/;
 
-/** An AirnodeHub listing root, e.g. https://airnode-gleif.fly.dev/ (the Gateway enforces the allow-list). */
-const LISTING_URL = /^https:\/\/[a-z0-9.-]+\/?$/;
+/**
+ * An AirnodeHub listing: a host root such as https://airnode-gleif.fly.dev/, or one slug on a shared host such as
+ * https://airnodes.api3.org/aerodatabox/ (the Gateway enforces the allow-list).
+ */
+const LISTING_URL = /^https:\/\/[a-z0-9.-]+(\/([a-z0-9][a-z0-9-]{0,62}\/?)?)?$/;
 
 interface CallResult extends IDataObject {
 	verification?: { verified?: boolean; reason?: string };
@@ -62,7 +65,7 @@ export class ZyndAirnode implements INodeType {
 				default: '',
 				required: true,
 				placeholder: 'https://airnode-gleif.fly.dev/',
-				description: 'The AirnodeHub listing root. Open it in a browser to see its operations and prices.',
+				description: 'The AirnodeHub listing, such as https://airnode-gleif.fly.dev/ or https://airnodes.api3.org/aerodatabox/. Open it in a browser to see its operations and prices.',
 			},
 			{
 				displayName: 'Airnode Operation',
@@ -190,7 +193,7 @@ async function run(ctx: IExecuteFunctions, operation: Operation, i: number): Pro
 function airnodeRequest(ctx: IExecuteFunctions, i: number): IDataObject {
 	const listingUrl = String(ctx.getNodeParameter('listingUrl', i, '') ?? '').trim();
 	if (!LISTING_URL.test(listingUrl)) {
-		throw new NodeOperationError(ctx.getNode(), 'Listing URL must be an AirnodeHub listing root such as https://airnode-gleif.fly.dev/', { itemIndex: i });
+		throw new NodeOperationError(ctx.getNode(), 'Listing URL must be an AirnodeHub listing such as https://airnode-gleif.fly.dev/ or https://airnodes.api3.org/aerodatabox/', { itemIndex: i });
 	}
 	const operation = String(ctx.getNodeParameter('airnodeOperation', i, '') ?? '').trim();
 	if (!operation) throw new NodeOperationError(ctx.getNode(), 'Airnode Operation is required', { itemIndex: i });

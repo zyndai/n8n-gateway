@@ -163,6 +163,12 @@ describe('Zynd AirnodeHub node (Zynd x AirnodeHub showcase)', () => {
 
 	it('Call rejects a bad listing URL, a missing operation, non-object parameters and a bad cap', async () => {
 		await expect(run({ ...base, listingUrl: 'http://airnode-gleif.fly.dev/' }, ok(answer))).rejects.toThrow(/Listing URL/);
+		// A slug on a shared host is a listing (the Gateway decides which hosts are allowed); anything deeper or odd is not.
+		for (const bad of ['https://airnodes.api3.org/a/b/', 'https://airnodes.api3.org/A/', 'https://airnodes.api3.org/x?y=1', 'https://airnodes.api3.org:8443/a/']) {
+			await expect(run({ ...base, listingUrl: bad }, ok(answer)), bad).rejects.toThrow(/Listing URL/);
+		}
+		const path = await run({ ...base, listingUrl: 'https://airnodes.api3.org/aerodatabox/' }, ok(answer));
+		expect(path.ctx.requests[0]!.body).toMatchObject({ listingUrl: 'https://airnodes.api3.org/aerodatabox/' });
 		await expect(run({ ...base, airnodeOperation: ' ' }, ok(answer))).rejects.toThrow(/Airnode Operation/);
 		await expect(run({ ...base, airnodeParameters: '[1]' }, ok(answer))).rejects.toThrow(/JSON object/);
 		await expect(run({ ...base, maxPaymentUsd: 'lots' }, ok(answer))).rejects.toThrow(/Max Payment/);

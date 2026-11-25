@@ -29,7 +29,8 @@ deploy_studio() {
   docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
   run_studio() {
     docker run -d --name "$STUDIO_NAME" --restart unless-stopped --network "$NET" \
-      --env-file "$APP_DIR/studio.env" -p "127.0.0.1:$STUDIO_PORT:3100" --memory 512m "$1" >/dev/null
+      --env-file "$APP_DIR/studio.env" -p "127.0.0.1:$STUDIO_PORT:3100" --memory 512m \
+      -v zynd-studio-data:/data -e STUDIO_DB_PATH=/data/studio.db "$1" >/dev/null
   }
   run_studio "$STUDIO_NAME:$SHA" || return 1
   for i in $(seq 1 30); do

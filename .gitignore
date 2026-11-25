@@ -4,3 +4,10 @@ dist
 *.log
 # local assistant config: holds a plaintext n8n token
 .codex/
+
+# Studio design-system catalogue (Storybook) build output
+apps/studio/storybook-static/
+*storybook.log
+
+# Studio's own SQLite file (local runs)
+apps/studio/data/

@@ -264,3 +264,55 @@ describe('POST /internal/v1/provision', () => {
     expect(res.body.code).toBe('GATEWAY_UNAVAILABLE');
   });
 });
+
+describe('GET /internal/v1/provision/:userId (Studio asks before it provisions)', () => {
+  let dns: FakeAgentDns;
+  let devs: MemoryDevelopers;
+  let app: ReturnType<typeof createApp>;
+
+  beforeEach(async () => {
+    dns = new FakeAgentDns();
+    await dns.listen();
+    devs = new MemoryDevelopers();
+    const svc = new ProvisionService({ directory: devs, registry: new AgentDnsClient(dns.url), adminSecret: dns.adminSecret, masterKey, log: silent });
+    app = createApp({ config: { sessionJwtSecret: TEST_SECRET, studioServiceToken: SERVICE_TOKEN }, provision: { provisioner: () => svc } });
+  });
+  afterEach(() => dns.close());
+
+  const get = (id: string, token: string | null = SERVICE_TOKEN) => {
+    const r = request(app).get(`/internal/v1/provision/${encodeURIComponent(id)}`);
+    return token ? r.set('Authorization', `Bearer ${token}`) : r;
+  };
+
+  it('needs the service token', async () => {
+    expect((await get('u', null)).status).toBe(401);
+    expect((await get('u', 'wrong'.repeat(10))).status).toBe(401);
+  });
+
+  it('answers 404 for a user with no developer and creates nothing, and nothing is called on the registry', async () => {
+    expect((await get('nobody')).status).toBe(404);
+    expect(devs.byUser.size).toBe(0);
+    expect(dns.approveCalls + dns.claimCalls).toBe(0);
+  });
+
+  it('answers 404 for a developer who has no handle yet', async () => {
+    devs.byUser.set('u1', { userId: 'u1', developerId: 'zns:dev:a', name: 'A', username: null, publicKey: '', privateKeyEnc: 'x' });
+    expect((await get('u1')).status).toBe(404);
+  });
+
+  it('returns the existing developer, handle and name, and never the key', async () => {
+    devs.byUser.set('u1', { userId: 'u1', developerId: 'zns:dev:a', name: 'Dash Dev', username: 'dash-dev', publicKey: 'ed25519:abc', privateKeyEnc: 'secret' });
+    const res = await get('u1');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ developerId: 'zns:dev:a', handle: 'dash-dev', name: 'Dash Dev' });
+    expect(JSON.stringify(res.body)).not.toContain('secret');
+    expect(dns.approveCalls + dns.claimCalls).toBe(0);
+  });
+
+  it('is not the create route: POST still creates, GET never does', async () => {
+    expect((await get('fresh')).status).toBe(404);
+    const created = await request(app).post('/internal/v1/provision').set('Authorization', `Bearer ${SERVICE_TOKEN}`).send({ userId: 'fresh', name: 'Fresh User' });
+    expect(created.status).toBe(201);
+    expect((await get('fresh')).body).toMatchObject({ developerId: created.body.developerId, handle: created.body.handle });
+  });
+});

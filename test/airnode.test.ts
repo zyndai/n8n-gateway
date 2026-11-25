@@ -2,7 +2,7 @@
 // real captured response, then the paid call flow through the real app against a fake Airnode.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { airnodeRequestHash, verifyAttestation, airnodeSignedDigest, type Attestation } from '../src/services/AirnodeClient.js';
+import { AirnodeClient, DEFAULT_AIRNODE_CONFIG as DEFAULT_CONFIG, airnodeRequestHash, verifyAttestation, airnodeSignedDigest, type Attestation } from '../src/services/AirnodeClient.js';
 import { fromHex, privateKeyToAddress, recoverSigner, signDigest, transferAuthorizationDigest } from '../src/services/evm.js';
 import { keypairFromSeed } from '../src/services/IdentityService.js';
 import { API_KEY, captureLog, DEV, devSeed, makeGateway, type Gateway } from './helpers/harness.js';
@@ -288,5 +288,60 @@ describe('Airnode payment log lines', () => {
     const { call } = await setup({ price: '10000' }, { log, wrap: (f) => (async (url: string, init?: RequestInit) => (new Headers(init?.headers).get('PAYMENT-SIGNATURE') ? Response.json({ error: 'upstream exploded' }, { status: 500 }) : f(url, init))) as unknown as typeof fetch });
     expect((await call({})).status).toBe(502);
     expect(log.lines[0]).toContain('payment not taken by airnode reason="upstream exploded" status=500');
+  });
+});
+
+describe('listing URLs: host roots and one slug on a shared host (docs/studio/DESIGN.md §7.1)', () => {
+  const client = (extra: Partial<typeof DEFAULT_CONFIG> = {}) =>
+    new AirnodeClient({ config: { ...DEFAULT_CONFIG, ...extra }, identity: {} as never, store: {} as never, payments: {} as never, apiKeys: {} as never });
+  const url = (raw: unknown, c = client()) => c.listingUrl(raw);
+
+  it('keeps accepting a host root on an airnode-*.fly.dev host', () => {
+    expect(url('https://airnode-gleif.fly.dev/')).toBe('https://airnode-gleif.fly.dev/');
+    expect(url('https://airnode-gleif.fly.dev')).toBe('https://airnode-gleif.fly.dev/');
+  });
+
+  it('accepts one slug on api3\'s shared host, with or without the slash, and canonicalises it', () => {
+    expect(url('https://airnodes.api3.org/aerodatabox/')).toBe('https://airnodes.api3.org/aerodatabox/');
+    expect(url('https://airnodes.api3.org/aerodatabox')).toBe('https://airnodes.api3.org/aerodatabox/');
+    expect(url('https://AIRNODES.API3.ORG/aerodatabox/')).toBe('https://airnodes.api3.org/aerodatabox/');
+  });
+
+  it('refuses everything else on the shared host', () => {
+    for (const bad of [
+      'https://airnodes.api3.org/',
+      'https://airnodes.api3.org/aerodatabox/extra',
+      'https://airnodes.api3.org/aerodatabox/?x=1',
+      'https://airnodes.api3.org/aerodatabox/#frag',
+      'https://airnodes.api3.org/AeroDataBox/',
+      'https://airnodes.api3.org/-bad/',
+      'https://airnodes.api3.org/%2e%2e/',
+      'https://airnodes.api3.org:8443/aerodatabox/',
+      'https://user@airnodes.api3.org/aerodatabox/',
+      'http://airnodes.api3.org/aerodatabox/',
+    ]) expect(() => url(bad), bad).toThrow(/listingUrl/);
+    expect(() => url('https://airnodes.api3.org/' + 'a'.repeat(64) + '/')).toThrow(/listingUrl/);
+    // Dot segments are resolved by URL parsing, and only the resolved form is ever called: still one plain slug.
+    expect(url('https://airnodes.api3.org/a/../aerodatabox/')).toBe('https://airnodes.api3.org/aerodatabox/');
+  });
+
+  it('refuses a slug on a host that is not a path host, and a path on a root host', () => {
+    expect(() => url('https://evil.example.com/aerodatabox/')).toThrow(/not an allowed/);
+    expect(() => url('https://airnode-gleif.fly.dev/anything/')).toThrow(/not an allowed/);
+    expect(() => url('https://airnodes.api3.org.evil.com/aerodatabox/')).toThrow(/not an allowed/);
+    expect(() => url('https://evil.example.com/')).toThrow(/not an allowed/);
+  });
+
+  it('follows the configured path hosts', () => {
+    expect(() => url('https://hub.example.org/weather/', client({ pathHosts: [] }))).toThrow(/not an allowed/);
+    expect(url('https://hub.example.org/weather/', client({ pathHosts: ['hub.example.org'] }))).toBe('https://hub.example.org/weather/');
+    expect(() => url('https://airnodes.api3.org/aerodatabox/', client({ pathHosts: ['hub.example.org'] }))).toThrow(/not an allowed/);
+  });
+
+  it('reads AIRNODE_PATH_HOSTS from the environment', async () => {
+    const { loadConfig } = await import('../src/config.js');
+    expect(loadConfig({}).airnode.pathHosts).toEqual(['airnodes.api3.org']);
+    expect(loadConfig({ AIRNODE_PATH_HOSTS: ' Hub.Example.org , other.example.org ' }).airnode.pathHosts).toEqual(['hub.example.org', 'other.example.org']);
+    expect(loadConfig({ AIRNODE_PATH_HOSTS: '' }).airnode.pathHosts).toEqual([]);
   });
 });

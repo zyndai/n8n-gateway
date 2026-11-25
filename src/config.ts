@@ -126,6 +126,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     airnode: {
       ...DEFAULT_AIRNODE_CONFIG,
       ...(env.AIRNODE_HOST_PATTERN ? { hostPattern: new RegExp(env.AIRNODE_HOST_PATTERN) } : {}),
+      pathHosts: env.AIRNODE_PATH_HOSTS === undefined ? DEFAULT_AIRNODE_CONFIG.pathHosts : env.AIRNODE_PATH_HOSTS.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
       asset: env.AIRNODE_ASSET ?? DEFAULT_AIRNODE_CONFIG.asset,
       network: env.AIRNODE_NETWORK ?? DEFAULT_AIRNODE_CONFIG.network,
       assetDecimals: Number(env.AIRNODE_ASSET_DECIMALS ?? DEFAULT_AIRNODE_CONFIG.assetDecimals),

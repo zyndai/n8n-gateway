@@ -62,12 +62,15 @@ services:
       # Zynd Studio (apps/studio). Both optional: unset = POST /internal/v1/provision does not exist.
       STUDIO_SERVICE_TOKEN: ${STUDIO_SERVICE_TOKEN:-}
       AGENTDNS_WEBHOOK_SECRET: ${AGENTDNS_WEBHOOK_SECRET:-}
+      # Hosts that serve each AirnodeHub listing at its own path, e.g. https://airnodes.api3.org/aerodatabox/.
+      AIRNODE_PATH_HOSTS: ${AIRNODE_PATH_HOSTS:-airnodes.api3.org}
       HEARTBEAT_REQUIRES_WEBHOOK: ${HEARTBEAT_REQUIRES_WEBHOOK:-true}
       X402_FACILITATOR_URL: ${X402_FACILITATOR_URL:-https://x402.org/facilitator}
       X402_NETWORK: ${X402_NETWORK:-eip155:84532}
-      X402_ASSET: ${X402_ASSET:-0x036CbD53842c5426634e7929541eC2318f3dCF7e}
-      X402_ASSET_NAME: ${X402_ASSET_NAME:-USDC}
-      X402_ASSET_VERSION: ${X402_ASSET_VERSION:-2}
+      # aUSD ("AirnodeHub USD", version 1, read from the token on Base Sepolia). Studio shows its balances in dollars.
+      X402_ASSET: ${X402_ASSET:-0xbeA34973e5f67F18F656A2C6070C64326C791808}
+      X402_ASSET_NAME: ${X402_ASSET_NAME:-AirnodeHub USD}
+      X402_ASSET_VERSION: ${X402_ASSET_VERSION:-1}
       X402_ASSET_DECIMALS: ${X402_ASSET_DECIMALS:-6}
       X402_RPC_URL: ${X402_RPC_URL:-}
       X402_INBOUND_PRICE_USD: ${X402_INBOUND_PRICE_USD:-}
@@ -146,11 +149,18 @@ services:
       N8N_OPENAI_CREDENTIAL_ID: ${N8N_OPENAI_CREDENTIAL_ID:-}
       AGENTDNS_URL: ${AGENTDNS_URL:-}
       AGENT_MAX_CALL_USD: ${AGENT_MAX_CALL_USD:-}
+      # AirnodeHub data sources the builder may use, a JSON list. Flight status through AeroDataBox, for example:
+      # [{"name":"Flight status","listingUrl":"https://airnodes.api3.org/aerodatabox/","operation":"flightStatusOnDate","what":"Live status of a flight on a local date.","maxPriceUsd":"0.05","fields":"searchBy (use \"number\"), searchParam (flight number like BA117), dateLocal (YYYY-MM-DD)"}]
       AIRNODE_SOURCES: ${STUDIO_AIRNODE_SOURCES:-}
+      FLIGHT_STALE_MINUTES: ${FLIGHT_STALE_MINUTES:-180}
+      # Studio's own state (choice, name, review inbox, activity), in a volume. Never the shared database.
+      STUDIO_DB_PATH: /data/studio.db
       # Starter credit (S2.1). Unset TREASURY_PRIVATE_KEY = agents start without credit.
       TREASURY_PRIVATE_KEY: ${TREASURY_PRIVATE_KEY:-}
       STARTER_CREDIT_USD: ${STARTER_CREDIT_USD:-1}
       STARTER_CREDIT_MAX_AGENTS: ${STARTER_CREDIT_MAX_AGENTS:-3}
+    volumes:
+      - studio-data:/data
     depends_on:
       gateway:
         condition: service_healthy
@@ -158,3 +168,4 @@ services:
 volumes:
   pgdata:
   n8n_data:
+  studio-data:

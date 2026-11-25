@@ -6,7 +6,10 @@ import type { ProvisionedDeveloper } from '../services/ProvisionService.js';
 export interface ProvisionDeps {
   /** `STUDIO_SERVICE_TOKEN`. Studio's server presents it as a bearer token. */
   token: string;
-  provisioner: () => { provision(userId: string, name: string): Promise<ProvisionedDeveloper> };
+  provisioner: () => {
+    provision(userId: string, name: string): Promise<ProvisionedDeveloper>;
+    lookup(userId: string): Promise<{ developerId: string; handle: string; name: string } | null>;
+  };
 }
 
 /** A shared secret shorter than this is not accepted: the route is not mounted without a usable token. */
@@ -48,6 +51,14 @@ export function createProvisionRouter(deps: ProvisionDeps): Router {
     const { userId, name } = parseProvisionBody(req.body);
     const out = await deps.provisioner().provision(userId, name);
     res.status(out.created ? 201 : 200).json(out);
+  });
+  // Read-only: does this person already have a developer with a handle? 404 when not. Nothing is created.
+  router.get('/:userId', async (req, res) => {
+    const userId = String(req.params.userId ?? '').trim();
+    if (!userId || userId.length > 100) throw new ApiError('BAD_REQUEST', 'userId must be a non-empty string of at most 100 characters');
+    const found = await deps.provisioner().lookup(userId);
+    if (!found) throw new ApiError('NOT_FOUND', 'No developer for this user');
+    res.json(found);
   });
   return router;
 }

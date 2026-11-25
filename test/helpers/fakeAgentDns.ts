@@ -49,6 +49,8 @@ export class FakeAgentDns {
   failApprove = false;
   /** Set to make POST /v1/handles answer 500 (outage). */
   failClaim = false;
+  /** Set to make GET /v1/developers/{id} and GET /v1/handles/{h} answer 500 (outage). */
+  failLookups = false;
   /** Every developer key the fake issued, by developer id: the plaintext base64 the registry encrypted. */
   issuedKeys = new Map<string, { privateKeyB64: string; publicKey: string }>();
   entities = new Map<string, FakeEntity>();
@@ -151,6 +153,20 @@ export class FakeAgentDns {
       this.issuedKeys.set(developer_id, { privateKeyB64, publicKey });
       json(201, { developer_id, private_key_enc: Buffer.concat([nonce, enc, cipher.getAuthTag()]).toString('base64'), public_key: publicKey });
       return true;
+    }
+    const dev = /^\/v1\/developers\/([^/]+)$/.exec(url);
+    if (req.method === 'GET' && dev) {
+      if (this.failLookups) return json(500, { error: 'registry down' }), true;
+      const id = decodeURIComponent(dev[1] as string);
+      const public_key = this.developers.get(id);
+      return public_key ? json(200, { developer_id: id, name: 'Developer', public_key }) : json(404, { error: 'developer not found' }), true;
+    }
+    const handleGet = /^\/v1\/handles\/([^/]+)$/.exec(url);
+    if (req.method === 'GET' && handleGet) {
+      if (this.failLookups) return json(500, { error: 'registry down' }), true;
+      const handle = decodeURIComponent(handleGet[1] as string);
+      const h = this.handles.get(handle);
+      return h ? json(200, { handle, developer_id: h.developer_id, developer_name: 'Developer', verified: h.verified }) : json(404, { error: 'handle not found' }), true;
     }
     const avail = /^\/v1\/handles\/([^/]+)\/available$/.exec(url);
     if (req.method === 'GET' && avail) {

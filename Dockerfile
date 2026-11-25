@@ -73,6 +73,9 @@ WORKDIR /app
 COPY --from=studio-build --chown=node:node /app/apps/studio/.next/standalone ./
 COPY --from=studio-build --chown=node:node /app/apps/studio/.next/static ./apps/studio/.next/static
 COPY --from=studio-build --chown=node:node /app/apps/studio/public ./apps/studio/public
+# Studio's own SQLite file (node:sqlite, built into Node >= 22.13): a volume mounted here keeps it across deploys.
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 3100
 HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=3 \

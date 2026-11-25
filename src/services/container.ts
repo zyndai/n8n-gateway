@@ -21,7 +21,8 @@ import { ListingStore } from './ListingStore.js';
 import { NonceStore } from './NonceStore.js';
 import { PaymentProcessor } from './PaymentProcessor.js';
 import { PaymentProofVault, PaymentRecovery } from './PaymentRecovery.js';
-import { ProvisionService, type ProvisionedDeveloper } from './ProvisionService.js';
+import { IdentityProof } from './IdentityProof.js';
+import { ProvisionService } from './ProvisionService.js';
 import { TaskStore } from './TaskStore.js';
 import { WalletService } from './WalletService.js';
 import { WebhookForwarder } from './WebhookForwarder.js';
@@ -48,7 +49,9 @@ export interface Services {
   cards: AgentCardService;
   airnode: AirnodeClient;
   /** Studio's silent developer setup; undefined unless AGENTDNS_WEBHOOK_SECRET is set. */
-  provisioner: { provision(userId: string, name: string): Promise<ProvisionedDeveloper> } | undefined;
+  provisioner: Pick<ProvisionService, 'provision' | 'lookup'> | undefined;
+  /** Studio passports: owner and assistant identity checks (read-only). */
+  identityProof: IdentityProof;
 }
 
 let services: Services | undefined;
@@ -147,7 +150,8 @@ export function getServices(): Services {
   const provisioner = config.agentDnsWebhookSecret
     ? new ProvisionService({ directory: new DeveloperStore(db), registry: agentDns, adminSecret: config.agentDnsWebhookSecret, masterKey, log: console })
     : undefined;
-  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner };
+  const identityProof = new IdentityProof({ registry: agentDns, developers: new DeveloperStore(db), identity, store, cards });
+  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner, identityProof };
   return services;
 }
 
