@@ -130,6 +130,36 @@ describe('builder tools', () => {
       await call('update_preview', { name: 'X', description: 'y', suggested_price_usd: 'cheap' });
       expect(preview()?.suggestedPriceUsd).toBe('0.10');
     });
+
+    describe('what it reads, its rule, what it asks before (PRD R6)', () => {
+      let kept: { id: string; p: Record<string, unknown> }[];
+      beforeEach(() => {
+        kept = [];
+        build({ purpose: (id, p) => void kept.push({ id, p }) });
+      });
+      it('shows the three on the card and keeps them for the owner\'s review', async () => {
+        await call('update_preview', { name: 'Flight Watch', description: 'Watches a client\'s flight.', reads: 'Flight status from AirnodeHub', rule: 'Flag a delay over 30 minutes or a cancellation', asks_before: 'Sending an update to a client' });
+        expect(preview()).toMatchObject({ reads: 'Flight status from AirnodeHub', rule: 'Flag a delay over 30 minutes or a cancellation', asksBefore: 'Sending an update to a client' });
+        expect(kept).toEqual([{ id: listing.id, p: { reads: 'Flight status from AirnodeHub', rule: 'Flag a delay over 30 minutes or a cancellation', asksBefore: 'Sending an update to a client' } }]);
+      });
+      it('an empty asks_before means "no approval step" (null), and a part left out is not touched', async () => {
+        await call('update_preview', { name: 'X', description: 'y', asks_before: '' });
+        expect(kept[0]?.p).toEqual({ asksBefore: null });
+        kept.length = 0;
+        await call('update_preview', { name: 'X', description: 'y' });
+        expect(kept).toEqual([]);
+        expect(preview()?.asksBefore).toBeUndefined();
+      });
+      it('cuts each part to 120 characters and strips control characters', async () => {
+        await call('update_preview', { name: 'X', description: 'y', reads: `A${'b'.repeat(300)}`, rule: 'one\u0000two' });
+        expect((kept[0]?.p.reads as string).length).toBeLessThanOrEqual(120);
+        expect(String(kept[0]?.p.rule)).not.toContain('\u0000');
+      });
+      it('works without a place to keep them (older callers)', async () => {
+        build();
+        expect(await call('update_preview', { name: 'X', description: 'y', reads: 'Something' })).toMatchObject({ shown: true });
+      });
+    });
   });
 
   describe('build_agent (S5.1)', () => {
@@ -416,7 +446,7 @@ describe('builder tools', () => {
       const last = blueprints().at(-1)!.parts;
       expect(last.map((p) => p.kind)).toEqual(['network', 'chat', 'request', 'brain', 'helper', 'answer']);
       expect(last.find((p) => p.kind === 'helper')).toMatchObject({ label: 'Counterparty Check', priceUsd: '0.05' });
-      expect(lines().map((l) => l.label)).toEqual(['Planned "Supplier Check"', 'Your agent is put together and saved']);
+      expect(lines().map((l) => l.label)).toEqual(['Planned "Supplier Check"', 'Your assistant is put together and saved']);
     });
     it('a test lights up the helpers it used, with what each cost, and says how long it took', async () => {
       // The ledger takes JSON only, so Studio has nothing to switch: the picture shows the test as it was.
@@ -442,7 +472,7 @@ describe('builder tools', () => {
     it('a failed save is a failed line, never one left spinning', async () => {
       mcp.failTool['rest:create'] = 'down';
       await call('build_agent', { instructions: 'x' });
-      expect(lines()).toEqual([{ id: 'a1', label: 'Could not put your agent together', state: 'failed' }]);
+      expect(lines()).toEqual([{ id: 'a1', label: 'Could not put your assistant together', state: 'failed' }]);
     });
   });
 

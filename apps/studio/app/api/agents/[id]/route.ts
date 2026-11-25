@@ -1,5 +1,6 @@
 import { apiFailure, apiSession, json, readJson } from '@/lib/api';
 import { agentsFor } from '@/lib/services';
+import { getStore } from '@/lib/store/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +32,9 @@ export async function DELETE(request: Request, ctx: { params: Promise<{ id: stri
   try {
     const { id } = await ctx.params;
     await agentsFor(session).remove(id);
+    // What Studio kept about it goes too (its purpose and its last passport check). Past activity stays, as ids only.
+    getStore().assistants.remove(session.uid, id);
+    getStore().identity.forget(session.uid, id);
     return json(200, { deleted: true });
   } catch (err) {
     return apiFailure(err, 'delete agent');

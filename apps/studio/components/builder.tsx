@@ -173,10 +173,11 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
       setJob(null);
       setStopping(false);
       if (v.live === 'updated') toast.success(copy.edit.live.updated);
-      // What the agent is called and what it does may have changed: the page above the chat shows them.
-      if (editing) router.refresh();
+      // What the agent is called and what it does may have changed: the page above the chat shows them, and the
+      // agent list (kept in the browser for a moment) must show the new agent too.
+      router.refresh();
     },
-    [editing, router],
+    [router],
   );
 
   /** Follows a job until it ends, picking the stream up again when it drops (a proxy, a sleeping laptop). */

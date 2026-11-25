@@ -26,6 +26,7 @@ const STATUS: Record<AgentErrorCode, number> = {
   'not-ready': 409,
   'not-live': 409,
   registration: 502,
+  busy: 409,
   unavailable: 503,
 };
 
@@ -34,6 +35,7 @@ export function errorBody(err: unknown): { status: number; body: { error: string
   if (err instanceof AgentError) return { status: STATUS[err.code], body: { error: err.code } };
   if (err instanceof GatewayError) {
     if (err.status === 404) return { status: 404, body: { error: 'not-found' } };
+    if (err.status === 429) return { status: 429, body: { error: 'rate-limited' } };
     if (err.status === 401 || err.status === 403) return { status: 503, body: { error: 'unavailable' } };
     return { status: 502, body: { error: 'unavailable' } };
   }

@@ -3,24 +3,39 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
+// Design system (DESIGN_SYSTEM §4.1). Status badges are text on a soft tone, never colour alone. `status` badges
+// are the small uppercase group labels ("NEEDS YOU"); `sample` marks every sample surface.
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
-        outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary-strong",
+        secondary: "bg-lavender-soft text-primary-strong",
+        destructive: "bg-destructive text-white",
+        outline: "border-border bg-surface text-foreground",
+        ghost: "[a&]:hover:bg-lavender-softer",
+        link: "text-primary-strong underline-offset-4 [a&]:hover:underline",
+        // Status tones
+        "needs-you": "bg-pink-soft text-pink-ink",
+        held: "bg-orange-soft text-orange-ink",
+        done: "bg-grey-soft text-grey-ink",
+        "in-progress": "bg-mint-soft text-mint-ink",
+        live: "bg-mint-soft text-mint-ink",
+        draft: "bg-grey-soft text-grey-ink",
+        paused: "bg-orange-soft text-orange-ink",
+        sample: "border-dashed border-primary/60 bg-surface text-primary-strong",
+        count: "min-w-5 bg-primary px-1.5 text-[0.6875rem] font-semibold text-primary-foreground",
+      },
+      shape: {
+        default: "",
+        // Uppercase group label, e.g. NEEDS YOU · HELD · DONE
+        label: "rounded-md px-2 text-micro uppercase",
       },
     },
     defaultVariants: {
       variant: "default",
+      shape: "default",
     },
   }
 )
@@ -28,6 +43,7 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant = "default",
+  shape = "default",
   asChild = false,
   ...props
 }: React.ComponentProps<"span"> &
@@ -38,7 +54,7 @@ function Badge({
     <Comp
       data-slot="badge"
       data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      className={cn(badgeVariants({ variant, shape }), className)}
       {...props}
     />
   )

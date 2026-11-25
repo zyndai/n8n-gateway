@@ -1,10 +1,14 @@
 import { apiFailure, apiSession, json, readJson } from '@/lib/api';
 import type { ChatTurnIn } from '@/lib/agents/service';
-import { agentsFor } from '@/lib/services';
+import { startRun } from '@/lib/runs';
+import { runsFor } from '@/lib/services';
 
 export const dynamic = 'force-dynamic';
 
-/** Start one chat run. The browser then polls `/runs/<id>` until it ends. */
+/**
+ * Start one run for one message. The browser makes a key per message and sends it as `Idempotency-Key`: the same key
+ * returns the same run, so a retry, a double click or a reload never charges twice. It then polls `/runs/<id>`.
+ */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const session = await apiSession(request, { write: true });
   if (session instanceof Response) return session;
@@ -17,8 +21,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     : [];
   try {
     const { id } = await ctx.params;
-    const { executionId } = await agentsFor(session).startChat(id, body.message, history);
-    return json(202, { runId: executionId });
+    const out = await startRun(runsFor(session), session.uid, id, request.headers.get('idempotency-key'), body.message, history);
+    return json(202, out);
   } catch (err) {
     return apiFailure(err, 'start run');
   }

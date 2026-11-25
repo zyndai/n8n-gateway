@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatUsd, sumUsd, timeAgo } from '@/lib/format';
 import { STUDIO_TAG, agentStatus } from '@/lib/status';
-import { initials } from '@/components/account-menu';
+import { initialsOf as initials } from '@/components/ds/shell';
 
 describe('formatUsd', () => {
   it('formats money', () => {
@@ -53,6 +53,6 @@ describe('initials', () => {
     expect(initials('Ada Lovelace')).toBe('AL');
     expect(initials('Grace Brewster Hopper')).toBe('GH');
     expect(initials('Plato')).toBe('P');
-    expect(initials('')).toBe('?');
+    expect(initials('')).toBe('·');
   });
 });

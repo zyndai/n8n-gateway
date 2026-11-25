@@ -6,6 +6,7 @@ import { ConfigError, isPreview, sessionEnv } from './env';
 import { SESSION_COOKIE, openSession, type StudioSession } from './session-cookie';
 import { safeNext } from './redirect';
 import { createClient } from './supabase/server';
+import { getStore } from './store/server';
 import type { Viewer } from './types';
 
 /** The sample person in preview mode. */
@@ -55,4 +56,59 @@ export async function requireSession(next?: string): Promise<StudioSession> {
   // The page asked for (set by proxy.ts) is where setup should lead back to, whichever of layout or page redirects.
   const asked = next ?? (await headers()).get('x-studio-path');
   redirect(signedIn ? `/auth/setup?next=${encodeURIComponent(safeNext(asked))}` : '/sign-in');
+}
+
+/** Who is signed in with Google, before (or without) Studio's own setup cookie. */
+export interface SignedInUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export const PREVIEW_USER: SignedInUser = { id: PREVIEW_SESSION.uid, name: PREVIEW_SESSION.name, email: PREVIEW_SESSION.email };
+
+function nameOf(meta: Record<string, unknown> | undefined): string {
+  const v = meta?.full_name ?? meta?.name;
+  return typeof v === 'string' ? v : '';
+}
+
+/** The Supabase user, or null. For the pages that come before the setup cookie exists (the choice, the name step). */
+export const getSignedInUser = cache(async (): Promise<SignedInUser | null> => {
+  if (isPreview()) return PREVIEW_USER;
+  sessionEnv();
+  const { data } = await authUser();
+  return data.user ? { id: data.user.id, name: nameOf(data.user.user_metadata), email: data.user.email ?? '' } : null;
+});
+
+/** For pages outside the app shell: the person signed in with Google, or a redirect to sign in. */
+export async function requireUser(): Promise<SignedInUser> {
+  let user: SignedInUser | null;
+  try {
+    user = await getSignedInUser();
+  } catch (err) {
+    if (err instanceof ConfigError) redirect('/sign-in?error=config');
+    throw err;
+  }
+  if (!user) redirect('/sign-in');
+  return user;
+}
+
+/**
+ * True when this person's account is guided and finished: the only state that may use the guided pages and routes
+ * (docs/studio/DESIGN.md §2.4). The experience is a preference; ownership of what they open is checked separately.
+ */
+export function isGuidedDone(uid: string): boolean {
+  const a = getStore().accounts.get(uid);
+  return a?.experience === 'guided' && a.stage === 'done';
+}
+
+/**
+ * For the guided pages: the session, and a guided account that is done. Anyone else is sent to setup, which routes
+ * them by their stage: to the choice, the name step or the developer preview.
+ */
+export async function requireGuidedSession(next?: string): Promise<StudioSession> {
+  const session = await requireSession(next);
+  if (isPreview() || isGuidedDone(session.uid)) return session;
+  const asked = next ?? (await headers()).get('x-studio-path');
+  redirect(`/auth/setup?next=${encodeURIComponent(safeNext(asked))}`);
 }

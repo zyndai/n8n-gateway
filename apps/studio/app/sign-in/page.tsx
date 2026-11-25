@@ -28,8 +28,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   } catch {
     // Not configured: the card says so.
   }
-  // Someone who is already in goes straight to their agents.
-  if (!preview && !error && (await getSession().catch(() => null))) redirect('/agents');
+  // Someone who is already in goes straight to Home.
+  if (!preview && !error && (await getSession().catch(() => null))) redirect('/home');
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-secondary/40 px-4 py-12">

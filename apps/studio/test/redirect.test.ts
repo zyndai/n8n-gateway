@@ -8,7 +8,7 @@ describe('safeNext', () => {
   });
   it('refuses anything that could leave the site', () => {
     for (const bad of ['//evil.example', 'https://evil.example', '/\\evil.example', 'agents', '', null, undefined, '/ok\r\nSet-Cookie: x=1']) {
-      expect(safeNext(bad as string | null)).toBe('/agents');
+      expect(safeNext(bad as string | null)).toBe('/home');
     }
   });
 });

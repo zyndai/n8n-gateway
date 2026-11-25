@@ -56,30 +56,43 @@ export function setupUser(deps: SetupDeps, user: SetupUser): Promise<StudioSessi
   return p;
 }
 
+/** Both steps, in order: what a returning guided person gets on every sign-in (each step is idempotent). */
 async function runSetup(deps: SetupDeps, user: SetupUser): Promise<StudioSession> {
-  const { gateway, n8n, log } = deps;
-  const name = displayName(user);
+  const session = await claimIdentity(deps, user);
+  await prepareWorkspace(deps, session);
+  return session;
+}
 
+/**
+ * Step 1: the Zynd identity and handle. Idempotent in the Gateway: the same Supabase user always gets the same
+ * developer back, and a handle is claimed once. `user.name` is the name to claim from (the first time only).
+ */
+export async function claimIdentity(deps: SetupDeps, user: SetupUser): Promise<StudioSession> {
+  const name = displayName(user);
   let dev;
   try {
-    dev = await gateway.provision(user.id, name);
+    dev = await deps.gateway.provision(user.id, name);
   } catch (err) {
     throw new SetupError(`could not provision a developer: ${(err as Error).message}`, 'identity', { cause: err });
   }
-  const session: StudioSession = { uid: user.id, did: dev.developerId, handle: dev.handle, name: dev.name || name, email: user.email };
+  return { uid: user.id, did: dev.developerId, handle: dev.handle, name: dev.name || name, email: user.email };
+}
 
-  const credName = credentialName(dev.handle);
+/** Step 2: an API key and the n8n credential that holds it. Idempotent by the credential's name. */
+export async function prepareWorkspace(deps: SetupDeps, session: StudioSession): Promise<void> {
+  const { gateway, n8n, log } = deps;
+  const credName = credentialName(session.handle);
   let existing;
   try {
     existing = await n8n.findCredentials(CREDENTIAL_TYPE, credName);
   } catch (err) {
     throw new SetupError(`could not look for the n8n credential: ${(err as Error).message}`, 'credential', { cause: err });
   }
-  if (existing.length > 0) return session;
+  if (existing.length > 0) return;
 
   // No credential yet: it needs a key whose plaintext we hold. An earlier attempt may have left a key without a
   // credential; its plaintext is gone, so replace it (rotate with no grace) instead of piling up keys.
-  const api = gateway.as(dev.developerId);
+  const api = gateway.as(session.did);
   let created;
   try {
     const keys = await api.listApiKeys();
@@ -102,6 +115,5 @@ async function runSetup(deps: SetupDeps, user: SetupUser): Promise<StudioSession
     await api.revokeApiKey(created.id).catch((e: unknown) => log?.warn(`setup: could not revoke key ${created.keyPrefix}…: ${(e as Error).message}`));
     throw new SetupError(`could not create the n8n credential: ${(err as N8nError | GatewayError).message}`, 'credential', { cause: err });
   }
-  log?.info(`setup: ${dev.developerId} (${dev.handle}) now has a key and an n8n credential`);
-  return session;
+  log?.info(`setup: ${session.did} (${session.handle}) now has a key and an n8n credential`);
 }

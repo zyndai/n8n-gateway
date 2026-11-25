@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { copy } from '@/lib/copy';
 
-export function Logo({ href = '/agents' }: { href?: string }) {
+export function Logo({ href = '/home' }: { href?: string }) {
   return (
     <Link href={href} className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- a 64px SVG, nothing to optimise */}

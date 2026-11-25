@@ -40,7 +40,7 @@ function argsOf(run: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** What one use of a tool gave back: the items of its output, each as the object n8n holds. */
-function itemsOf(run: Record<string, unknown>): Record<string, unknown>[] {
+export function itemsOf(run: Record<string, unknown>): Record<string, unknown>[] {
   const data = isObj(run.data) ? run.data.ai_tool : undefined;
   const items = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
   return items.map((i) => (isObj(i) && isObj(i.json) ? i.json : {}));

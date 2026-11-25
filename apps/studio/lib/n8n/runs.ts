@@ -2,7 +2,9 @@
 // organisation id and a resume token, so nothing here ever returns it: only the answer, the helpers used (with what
 // each cost) and a plain error class are picked out (S0.5 b).
 import { NODE } from '../builder/template';
+import type { SourceReceipt } from '../contracts';
 import type { NetCall } from '../network';
+import type { RawReceipt } from './receipts';
 
 export type RunStatus = 'running' | 'success' | 'error' | 'canceled';
 
@@ -29,7 +31,13 @@ export interface RunView {
   reachedAnswer: boolean;
   /** S6: every use of the agent's steps so far, oldest first (searches, hires, helpers). */
   calls?: NetCall[];
+  /** Partner-data calls with their receipts, for the browser (fields allow-listed; DESIGN §8). Set by the agent service. */
+  receipts?: SourceReceipt[];
+  /** Server only: the receipts as read from n8n, with the payer address. Replaced by `receipts` before anything leaves. */
+  rawReceipts?: RawReceipt[];
   startedAt?: string;
+  /** The person's own words that started this run (set by the agent service, from the Request step). */
+  question?: string;
 }
 
 const MICRO = 1_000_000n;

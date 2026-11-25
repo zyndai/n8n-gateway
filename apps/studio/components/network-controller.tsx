@@ -1,17 +1,32 @@
 'use client';
 
-// S6: the chat on the left and, beside it, a live picture of what the agent does while it answers: the credit it has,
-// the agents it looks for, finds, asks and pays. The chat reports each step of a run here as it learns of it.
-import { ChevronDown, Network } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChatPanel, type RunEvent } from '@/components/chat-panel';
+// S6: a live picture of what the assistant does while it answers: the credit it has, the assistants it looks for, finds,
+// asks and pays. The chat page reports each step of a run here as it learns of it (P8: it sits behind "Show the network").
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NetworkGraph, type GraphHandle } from '@/components/network-graph';
-import { Button } from '@/components/ui/button';
-import { copy } from '@/lib/copy';
 import { buildGraph, fromMicros, nodeIdOf, toMicros, type CallState, type NetCall, type SavedCall, type ToolView } from '@/lib/network';
 import { SAMPLE_NET_TOOLS } from '@/lib/sample';
 import type { BuilderMode, ChatTurn } from '@/lib/types';
-import { cn } from '@/lib/utils';
+
+/** What the chat tells the picture as a run goes on. */
+export type RunEvent = { type: 'start' } | { type: 'calls'; calls: NetCall[] } | { type: 'end'; saved: SavedCall[] };
+
+/** What the controller gives the chat below it: where to report a run, where to report the thread, and the picture itself. */
+export interface NetworkApi {
+  onRun(e: RunEvent): void;
+  setTurns(turns: ChatTurn[]): void;
+  /** The picture, or null when this assistant cannot be asked yet. */
+  panel: React.ReactNode;
+}
+
+const NetworkCtx = createContext<NetworkApi | null>(null);
+
+/** The picture of the network and where to report to it (inside a <NetworkController>). */
+export function useNetwork(): NetworkApi {
+  const v = useContext(NetworkCtx);
+  if (!v) throw new Error('useNetwork must be used inside <NetworkController>');
+  return v;
+}
 
 /** The ring shows what is left of the most the agent has had, but never of less than this: a nearly empty agent looks nearly empty. */
 const RING_FLOOR_USD = 1;
@@ -29,7 +44,7 @@ const NO_TOOLS: ToolView[] = [];
 
 const paidSoFar = (calls: readonly NetCall[]) => calls.reduce((sum, c) => (c.kind !== 'search' && c.state === 'done' ? sum + toMicros(c.paidUsd) : sum), 0);
 
-export function ChatWorkspace(props: { agentId: string; agentName: string; mode: BuilderMode; built: boolean; creditUsd: string | null; network: NetworkStart | null }) {
+export function NetworkController(props: { agentId: string; agentName: string; mode: BuilderMode; built: boolean; creditUsd: string | null; network: NetworkStart | null; children: React.ReactNode }) {
   const { agentId, agentName, mode, built } = props;
   const demo = mode === 'preview';
   const show = demo || (mode === 'live' && built);
@@ -43,7 +58,6 @@ export function ChatWorkspace(props: { agentId: string; agentName: string; mode:
   const [credit, setCredit] = useState<string | null>(props.network?.creditUsd ?? props.creditUsd);
   const [peak, setPeak] = useState<number>(Number(props.network?.creditUsd ?? props.creditUsd ?? 0) || 0);
   const [spent, setSpent] = useState(0);
-  const [open, setOpen] = useState(false);
 
   const seen = useRef(new Map<string, CallState>());
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -135,7 +149,6 @@ export function ChatWorkspace(props: { agentId: string; agentName: string; mode:
       setLive([]);
       setSpent(0);
       setRunning(true);
-      setOpen(true);
       graph.current?.play({ type: 'start' });
     } else if (e.type === 'calls') {
       setLive(e.calls);
@@ -163,31 +176,8 @@ export function ChatWorkspace(props: { agentId: string; agentName: string; mode:
   const shown = credit === null ? null : fromMicros(Math.max(0, Math.round(Number(credit) * 1_000_000) - spent));
   const ring = Math.max(peak, RING_FLOOR_USD).toFixed(6);
 
-  const chat = <ChatPanel agentId={agentId} mode={mode} built={built} onRun={onRun} onTurns={setTurns} />;
-  if (!show) return chat;
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <div className="order-2 min-w-0 lg:order-1">{chat}</div>
-      <div className="order-1 min-w-0 space-y-2 lg:order-2">
-        <Button type="button" variant="outline" size="sm" className="w-full justify-between lg:hidden" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className="flex items-center gap-2">
-            <Network aria-hidden />
-            {open ? copy.network.hide : copy.network.show}
-          </span>
-          <ChevronDown className={cn('transition-transform', open && 'rotate-180')} aria-hidden />
-        </Button>
-        <NetworkGraph
-          ref={graph}
-          agentName={agentName}
-          creditUsd={shown}
-          peakUsd={ring}
-          nodes={nodes}
-          live={live}
-          running={running}
-          className={cn(open ? 'flex' : 'hidden', 'h-[24rem] lg:flex lg:h-[min(34rem,calc(100vh-17rem))] lg:min-h-[24rem]')}
-        />
-      </div>
-    </div>
-  );
+  const panel = show ? (
+    <NetworkGraph ref={graph} agentName={agentName} creditUsd={shown} peakUsd={ring} nodes={nodes} live={live} running={running} className="flex h-[26rem] lg:h-[min(34rem,calc(100vh-14rem))]" />
+  ) : null;
+  return <NetworkCtx.Provider value={{ onRun, setTurns, panel }}>{props.children}</NetworkCtx.Provider>;
 }

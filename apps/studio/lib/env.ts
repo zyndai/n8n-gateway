@@ -48,6 +48,10 @@ const need = (env: Env, names: string[]): void => {
   const missing = names.filter((n) => !env[n]?.trim());
   if (missing.length) throw new ConfigError(missing);
 };
+const positiveInt = (raw: string | undefined, fallback: number): number => {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+};
 const trimSlash = (s: string) => s.trim().replace(/\/+$/, '');
 
 /** Everything the sign-in and silent setup need. */
@@ -109,7 +113,9 @@ export function parseDataSources(raw: string | undefined): DataSource[] {
       /* dropped below */
     }
     if (!s('name') || !s('operation') || !s('what') || !url || url.protocol !== 'https:' || !USD_RE.test(price)) continue;
-    out.push({ name: s('name'), listingUrl: `${url.origin}/`, operation: s('operation'), what: s('what'), maxPriceUsd: price, ...(s('fields') ? { fields: s('fields') } : {}) });
+    // Keep the path (AirnodeHub serves some listings at https://host/<slug>/) and compare whole URLs everywhere.
+    if (url.username || url.password || url.port || url.search || url.hash || !/^\/([a-z0-9][a-z0-9-]{0,62}\/?)?$/.test(url.pathname)) continue;
+    out.push({ name: s('name'), listingUrl: `${url.origin}${url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`}`, operation: s('operation'), what: s('what'), maxPriceUsd: price, ...(s('fields') ? { fields: s('fields') } : {}) });
   }
   return out;
 }
@@ -127,6 +133,8 @@ export interface BuilderEnv {
   dataSources: DataSource[];
   /** The most any one helper or data-source call may cost, USD. */
   maxCallPriceUsd: string;
+  /** A source receipt is "stale" when the provider last updated its data longer ago than this many minutes. */
+  flightStaleMinutes: number;
 }
 
 /** Everything the agent builder needs on top of {@link studioEnv}. A missing value names itself. */
@@ -140,6 +148,7 @@ export function builderEnv(env: Env = process.env): BuilderEnv {
     agentDnsUrl: trimSlash(env.AGENTDNS_URL?.trim() || 'https://zns01.zynd.ai'),
     dataSources: parseDataSources(env.AIRNODE_SOURCES),
     maxCallPriceUsd: env.AGENT_MAX_CALL_USD?.trim() || '0.25',
+    flightStaleMinutes: positiveInt(env.FLIGHT_STALE_MINUTES, 180),
   };
 }
 

@@ -1,8 +1,10 @@
 import { apiFailure, apiSession, json, readJson } from '@/lib/api';
 import { BUILD_MESSAGE_MAX, runBuild } from '@/lib/builder/build';
-import { encodeEvent, type Numbered } from '@/lib/builder/events';
+import { encodeEvent, type BuildEvent, type Numbered } from '@/lib/builder/events';
+import { forgetAgents } from '@/lib/data';
 import { follow, getJob, jobKey, startJob, stopJob, type Job } from '@/lib/builder/jobs';
 import { agentsFor, services } from '@/lib/services';
+import { getStore } from '@/lib/store/server';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -10,7 +12,7 @@ export const maxDuration = 300;
 const HEARTBEAT_MS = 15_000;
 
 /** One job's events after `after`, one JSON object per line, until it ends or the browser goes away. */
-function streamOf(job: Job, after: number, signal: AbortSignal): Response {
+function streamOf(job: Job, after: number, signal: AbortSignal, did: string): Response {
   // The job's id goes in a header, so a screen that loses the stream can ask for the rest of the same job.
   const encoder = new TextEncoder();
   let stop = () => {};
@@ -30,6 +32,8 @@ function streamOf(job: Job, after: number, signal: AbortSignal): Response {
         write,
         () => {
           clearInterval(beat);
+          // A build may have renamed the agent or attached its steps: the list must be read again.
+          forgetAgents(did);
           try {
             controller.close();
           } catch {
@@ -64,6 +68,11 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
   const { id } = await ctx.params;
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, BUILD_MESSAGE_MAX + 1) : '';
+  // A build that reaches "ready" (it was tried and answered) is counted once: ids only, nothing the person wrote.
+  const countReady = (emit: (e: BuildEvent) => void): ((e: BuildEvent) => void) => (e) => {
+    if (e.type === 'progress' && e.step === 'ready') getStore().activity.add(session.uid, 'build_completed', id);
+    emit(e);
+  };
   const job = startJob(jobKey(session.uid, id), message, (emit, signal) =>
     runBuild(
       {
@@ -73,15 +82,16 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         builderModel: s.builderModel,
         dataSources: s.deps.dataSources,
         sessionSecret: s.sessionSecret,
+        purpose: (listingId, purpose) => getStore().assistants.save(session.uid, listingId, purpose),
         log: console,
       },
       { agentId: id, message: body.message, thread: body.thread },
-      emit,
+      countReady(emit),
       signal,
     ),
   );
   if (job === 'busy') return json(409, { error: 'busy' });
-  return streamOf(job, 0, request.signal);
+  return streamOf(job, 0, request.signal, session.did);
 }
 
 /**
@@ -98,7 +108,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
   const seq = Number(after);
   if (!job) return json(404, { error: 'not-found' });
   if (!Number.isInteger(seq) || seq < 0) return json(400, { error: 'bad-input' });
-  return streamOf(job, seq, request.signal);
+  return streamOf(job, seq, request.signal, session.did);
 }
 
 /** Stops the running job. The agent stays as it was saved so far. */

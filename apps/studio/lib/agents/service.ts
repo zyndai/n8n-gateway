@@ -8,6 +8,7 @@ import type { PolicyContext } from '../n8n/policy';
 import { McpError } from '../n8n/mcp';
 import { RelayRefusal, WorkflowRelay, type McpLike } from '../n8n/relay';
 import type { ExecutionReader, WorkflowWriter } from '../n8n/rest';
+import { DEFAULT_STALE_DATA_MINUTES, finalizeReceipts } from '../n8n/receipts';
 import { toolViews, type FoundAgent, type NetCall, type ToolView } from '../network';
 import type { HelperCard } from '../registry';
 import type { RunView } from '../n8n/runs';
@@ -24,6 +25,7 @@ export type AgentErrorCode =
   | 'not-ready'
   | 'not-live'
   | 'registration'
+  | 'busy'
   | 'unavailable';
 
 /** A refusal with a code the UI turns into plain words. The message is for logs. */
@@ -58,6 +60,8 @@ export interface AgentServiceDeps {
   agentModel: string;
   dataSources: DataSource[];
   maxCallPriceUsd: string;
+  /** Receipts: how old the provider's data may be before an answer counts as stale (minutes). Default 180. */
+  flightStaleMinutes?: number;
   /** The most agents one person may have. */
   maxAgents?: number;
   log?: Pick<Console, 'info' | 'warn'>;
@@ -223,7 +227,20 @@ export class AgentService {
     const listing = await this.load(id);
     if (!listing.workflowId) throw new AgentError('no-workflow', 'This agent has not been built yet');
     const run = await this.relayOrThrow(listing, (r) => r.readRun(executionId));
-    return { ...run, calls: await this.priceCalls(run.calls ?? []) };
+    const { rawReceipts, request, ...view } = run as RunView & { request?: string };
+    const calls = await this.priceCalls(view.calls ?? []);
+    if (request) view.question = lastMessage(request).slice(0, 400);
+    if (!rawReceipts?.length) return { ...view, calls, receipts: [] };
+    // The payer address is only used to say whose balance paid, and is dropped here (never reaches the browser).
+    const w = await this.api.wallet().catch(() => null);
+    const receipts = finalizeReceipts(rawReceipts, {
+      now: new Date(this.now()),
+      sources: this.deps.dataSources,
+      ownerAddress: w?.payer,
+      assistantAddress: w?.listings.find((l) => l.listingId === id)?.address,
+      staleDataMinutes: this.deps.flightStaleMinutes ?? DEFAULT_STALE_DATA_MINUTES,
+    });
+    return { ...view, calls, receipts };
   }
 
   /**

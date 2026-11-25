@@ -20,6 +20,8 @@ export interface BuildDeps {
   dataSources: DataSource[];
   sessionSecret: string;
   log?: Pick<Console, 'info' | 'warn' | 'error'>;
+  /** Remembers what an assistant reads, its rule and what it asks before acting (Studio's store). */
+  purpose?: (listingId: string, purpose: Partial<import('../contracts').AssistantPurpose>) => void;
   /** Passed to the tools: tests make runs and polling instant. */
   tools?: { pollMs?: number; testTimeoutMs?: number; maxTests?: number; sleep?: (ms: number) => Promise<void> };
   maxTurns?: number;
@@ -119,6 +121,7 @@ export async function runBuild(
       zyndCredentialName: credentialName(session.handle),
       ...(deps.agents.walletBalance ? { balance: () => (deps.agents.walletBalance as AgentService['walletBalance'])(listing.id) } : {}),
       emit,
+      ...(deps.purpose ? { purpose: deps.purpose } : {}),
       ...(deps.log ? { log: deps.log } : {}),
       ...deps.tools,
     });

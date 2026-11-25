@@ -11,7 +11,22 @@ export const SAMPLE_HELPERS: Helper[] = [
   { name: 'Wallet Risk Screener', what: 'Screens a payment address for risk', priceUsd: '0.03' },
 ];
 
+export const SAMPLE_FLIGHT_WATCH_ID = 'sample-flight-watch';
+
 export const SAMPLE_AGENTS: Agent[] = [
+  {
+    id: SAMPLE_FLIGHT_WATCH_ID,
+    name: 'Flight Watch',
+    summary: "Checks a client's flight and drafts an update for you to approve.",
+    status: 'draft',
+    creditUsd: '1.95',
+    earnedUsd: '0',
+    priceUsd: '0.15',
+    helpers: [],
+    hasWorkflow: true,
+    entityId: null,
+    createdAt: ago(60 * 2),
+  },
   {
     id: 'sample-supplier-check',
     name: 'Supplier Check',
@@ -22,6 +37,7 @@ export const SAMPLE_AGENTS: Agent[] = [
     priceUsd: '0.15',
     helpers: SAMPLE_HELPERS,
     hasWorkflow: true,
+    entityId: 'zns:5a8e0c2f4b6d8e1f3a5c7e9b1d3f5a7c',
     createdAt: ago(60 * 24 * 6),
   },
   {
@@ -34,6 +50,7 @@ export const SAMPLE_AGENTS: Agent[] = [
     priceUsd: null,
     helpers: [],
     hasWorkflow: true,
+    entityId: null,
     createdAt: ago(60 * 3),
   },
   {
@@ -46,6 +63,7 @@ export const SAMPLE_AGENTS: Agent[] = [
     priceUsd: '0.05',
     helpers: [SAMPLE_HELPERS[1] as Helper],
     hasWorkflow: true,
+    entityId: 'zns:9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f',
     createdAt: ago(60 * 24 * 12),
   },
 ];
@@ -105,7 +123,7 @@ export const SAMPLE_BUILD = {
   idea: 'Check a new supplier before I pay them',
   reply: 'Got it. I will look up the company and screen the payment address. Two quick questions: do you usually pay in crypto, and do you want a short verdict or a full report?',
   followUp: 'Short verdict, and yes, mostly crypto.',
-  plan: 'Perfect. I found two helpers that fit. Building your agent now.',
+  plan: 'Perfect. I found two helpers that fit. Building your assistant now.',
   agent: {
     name: 'Supplier Check',
     does: 'Checks a new supplier and its payment address before you pay them, and gives a short verdict.',
@@ -117,7 +135,7 @@ export const SAMPLE_BUILD = {
 /** What the scripted edit says in preview mode (the Make changes tab). */
 export const SAMPLE_EDIT = {
   suggestion: 'Also check sanctions lists',
-  reply: 'Done. I added a sanctions check to your agent and tried it on a sample supplier: it came back clean. Your live agent now uses the change.',
+  reply: 'Done. I added a sanctions check to your assistant and tried it on a sample supplier: it came back clean. Your live assistant now uses the change.',
 } as const;
 
 // --- S5.3: the scripted build and change, as the same events a real build sends, so preview mode shows the same
@@ -202,3 +220,38 @@ export function sampleEditScript(): Scripted[] {
     [100, { type: 'done' }],
   ];
 }
+
+// --- Home, the review inbox and the chat page in preview mode (STUDIO_PREVIEW=1): sample data, never real. ---
+
+/** What the sample Flight Watch reads, its rule and what it asks before (kept in the preview store). */
+export const SAMPLE_PURPOSE = { reads: 'Flight status from AirnodeHub', rule: 'Flag a delay over 30 minutes or a cancellation', asksBefore: 'Sending an update to a client' } as const;
+
+const SAMPLE_DRAFT =
+  'BA 117 (London Heathrow \u2192 New York JFK) on 7 July is delayed: now leaving 15:25 instead of 14:40 local time.\n\n' +
+  'Draft update: "Hi Sam, a quick heads-up: your BA 117 flight today is running about 45 minutes late and now departs at 15:25. ' +
+  "No action needed. I'll keep an eye on it and let you know if anything changes.\"";
+
+const sampleReceipt = (over: Partial<import('./contracts').SourceReceipt> = {}): import('./contracts').SourceReceipt => ({
+  source: 'Flight status', provider: 'AirnodeHub', operation: 'flightStatusOnDate', verified: true,
+  signedAt: ago(40), dataUpdatedAt: ago(47), checkedAt: ago(40), amountUsd: '0.050000', paidBy: 'assistant', paymentRecorded: true, freshness: 'current', ...over,
+});
+
+/** The preview inbox: one draft waiting, one answer held (stale), two already handled. */
+export function sampleInbox(): Omit<import('./contracts').InboxItem, 'id' | 'createdAt' | 'resolvedAt'>[] {
+  const base = { assistantId: SAMPLE_FLIGHT_WATCH_ID, assistantName: 'Flight Watch' };
+  return [
+    { ...base, runId: 'sample-1', kind: 'review', state: 'open', title: 'BA 117 on 7 Jul', reason: 'asks_before', draft: SAMPLE_DRAFT, receipts: [sampleReceipt()] },
+    { ...base, runId: 'sample-2', kind: 'held', state: 'open', title: 'LH 400 on 8 Jul', reason: 'stale_source', draft: 'The flight data is older than we like, so this answer is held until it is checked again.', receipts: [sampleReceipt({ dataUpdatedAt: ago(60 * 9), freshness: 'stale' })] },
+    { ...base, runId: 'sample-3', kind: 'review', state: 'approved', title: 'AF 22 on 6 Jul', reason: 'asks_before', draft: SAMPLE_DRAFT, receipts: [sampleReceipt()] },
+    { ...base, runId: 'sample-4', kind: 'review', state: 'dismissed', title: 'EK 5 on 5 Jul', reason: 'asks_before', draft: SAMPLE_DRAFT, receipts: [sampleReceipt()] },
+  ];
+}
+
+/** R7: the labelled sample of reliability. Real assistants with no history say "still building" instead. */
+export const SAMPLE_RELIABILITY = { percent: '97', onTime: '29', total: '30' } as const;
+
+/**
+ * R7: an illustrative purchase and how it splits. PLACEHOLDER figures: marketing supplies the real ones (PRD §11).
+ * They never touch a balance, the inbox, activity or a verified state.
+ */
+export const SAMPLE_EARNINGS = { buyerUsd: '0.15', specialistUsd: '0.05', platformUsd: '0.01', creatorUsd: '0.09' } as const;

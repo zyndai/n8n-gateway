@@ -1,6 +1,7 @@
 // Studio's server talks to the Gateway two ways (docs/LLD.md): `provision` with the service token, and everything
 // else with a short Session JWT for one developer. The developer id always comes from Studio's own checked
 // session, never from a request, so one user cannot name another.
+import type { IdentityResult } from '../contracts';
 import { mintSessionToken } from './token';
 
 export class GatewayError extends Error {
@@ -154,10 +155,16 @@ export interface DeveloperApi {
   rotateApiKey(id: string, body: { graceHours: number }): Promise<CreatedApiKey>;
   revokeApiKey(id: string): Promise<unknown>;
   wallet(): Promise<WalletView>;
+  /** The owner's passport check (DESIGN §5.1): real checks of the registry key, the handle and a fresh signature. */
+  verifyOwner(): Promise<IdentityResult>;
+  /** One assistant's passport check (DESIGN §5.2). `not_published` for a draft. */
+  verifyAgent(listingId: string): Promise<IdentityResult>;
 }
 
 export interface GatewayClient {
   provision(userId: string, name: string): Promise<ProvisionedDeveloper>;
+  /** Read-only: the developer (with a handle) this Supabase user already has, or null. Creates nothing. */
+  findDeveloper(userId: string): Promise<{ developerId: string; handle: string; name: string } | null>;
   /** Calls scoped to one developer, with a fresh Session JWT per request. */
   as(developerId: string): DeveloperApi;
 }
@@ -166,6 +173,14 @@ export function createGatewayClient(cfg: GatewayConfig, fetchImpl: typeof fetch 
   const base = cfg.baseUrl.replace(/\/+$/, '');
   return {
     provision: (userId, name) => send(fetchImpl, `${base}/internal/v1/provision`, 'POST', cfg.serviceToken, { userId, name }),
+    findDeveloper: async (userId) => {
+      try {
+        return await send(fetchImpl, `${base}/internal/v1/provision/${encodeURIComponent(userId)}`, 'GET', cfg.serviceToken);
+      } catch (err) {
+        if (err instanceof GatewayError && err.status === 404) return null;
+        throw err;
+      }
+    },
     as(developerId) {
       const call = <T>(method: Method, path: string, body?: unknown) =>
         send<T>(fetchImpl, `${base}/internal/v1${path}`, method, mintSessionToken(developerId, cfg.sessionSecret), body);
@@ -194,6 +209,8 @@ export function createGatewayClient(cfg: GatewayConfig, fetchImpl: typeof fetch 
         rotateApiKey: (id, body) => call('POST', `/api-keys/${encodeURIComponent(id)}/rotate`, body),
         revokeApiKey: (id) => call('DELETE', `/api-keys/${encodeURIComponent(id)}`),
         wallet: () => call('GET', '/wallet'),
+        verifyOwner: () => call('POST', '/identity/verify', {}),
+        verifyAgent: (id) => call('POST', `/listings/${encodeURIComponent(id)}/identity/verify`, {}),
       };
     },
   };

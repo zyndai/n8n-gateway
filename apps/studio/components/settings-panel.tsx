@@ -72,7 +72,7 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
     if (!preview && !(await act('delete', { method: 'DELETE', path: `/api/agents/${encodeURIComponent(agent.id)}` }))) return;
     setConfirming(false);
     toast.success(copy.agent.deleted);
-    router.push('/agents');
+    router.push('/home');
     router.refresh();
   }
 

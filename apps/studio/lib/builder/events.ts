@@ -15,6 +15,10 @@ export interface Preview {
   costUsd: string;
   /** What Studio suggests charging other agents per use. */
   suggestedPriceUsd: string;
+  /** PRD R6: what it reads, the rule it applies and what it asks the person before doing. Plain words, when the builder said. */
+  reads?: string;
+  rule?: string;
+  asksBefore?: string;
 }
 
 export type LiveState = 'updated' | 'held' | 'failed';

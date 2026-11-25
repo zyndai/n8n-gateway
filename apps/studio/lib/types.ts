@@ -1,3 +1,4 @@
+import type { SourceReceipt } from './contracts';
 import type { SavedCall } from './network';
 
 export type AgentStatus = 'draft' | 'live' | 'paused';
@@ -25,6 +26,8 @@ export interface Agent {
   helpers: Helper[];
   /** The agent has been built (it has a workflow), so it can be tried and published. */
   hasWorkflow: boolean;
+  /** Its network ID once it has been published; null while it is a private draft (it has only its own id). */
+  entityId: string | null;
   createdAt: string;
 }
 
@@ -37,6 +40,12 @@ export interface ChatTurn {
   details?: string[];
   /** S6: what this answer used on the network, kept so the picture can be drawn again after a reload. */
   net?: SavedCall[];
+  /** R4: the source receipts of this answer (fields allow-listed on the server). */
+  receipts?: SourceReceipt[];
+  /** R6: the review item this answer created, if any. */
+  inboxItemId?: string;
+  /** The answer could not be produced: shown with Try again. */
+  failed?: boolean;
 }
 
 export interface ActivityItem {

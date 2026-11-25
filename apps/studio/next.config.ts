@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // This is an npm workspace: trace files from the repo root so the standalone output finds hoisted packages.
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
   poweredByHeader: false,
+  // Pages are rendered on the server on every request. Keep a visited page in the browser for 30 seconds, so going
+  // back to the list, or forward to an agent just opened, shows at once. Anything that changes an agent calls
+  // `router.refresh()`, which drops this cache.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       {

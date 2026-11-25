@@ -1,25 +1,44 @@
-import { Suspense } from 'react';
-import { CreditAmount } from '@/components/credit-amount';
-import { TopBar } from '@/components/top-bar';
-import { Skeleton } from '@/components/ui/skeleton';
+import { AppShell } from '@/components/ds';
+import { AppSidebar } from '@/components/app-sidebar';
+import { PassportProvider } from '@/components/passport-provider';
+import { copy } from '@/lib/copy';
+import { listAgents } from '@/lib/data';
 import { isPreview } from '@/lib/env';
-import { requireSession, toViewer } from '@/lib/session';
+import { requireGuidedSession } from '@/lib/session';
+import { readinessOf } from '@/lib/status';
+import { getStore } from '@/lib/store/server';
 
+/** The guided app: only an account that chose Guided and finished setup gets in (the others are routed by their stage). */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireSession();
+  const session = await requireGuidedSession();
+  const store = getStore();
+  const preview = isPreview();
+  // The list is cached for a few seconds per person: moving between pages does not read it again.
+  const agents = await listAgents(session).catch(() => []);
+  const purposes = store.assistants.listFor(session.uid);
+  const promo = agents.find((a) => a.hasWorkflow && a.status === 'draft') ?? null;
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      {/* The credit is slow to read (Gateway, then the chain), so it fills in after the page has drawn. */}
-      <TopBar
-        viewer={toViewer(session)}
-        credit={
-          <Suspense fallback={<Skeleton className="h-4 w-12" />}>
-            <CreditAmount session={session} />
-          </Suspense>
+    <PassportProvider
+      owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did }}
+      initial={store.identity.overview(session.uid)}
+      assistants={agents.map((a) => ({ id: a.id, name: a.name, published: a.entityId !== null, purpose: purposes[a.id] ?? null }))}
+      preview={preview}
+    >
+      <AppShell
+        sidebar={
+          <AppSidebar
+            viewer={{ name: session.name || session.handle, handle: session.handle }}
+            assistants={agents.map((a) => ({ id: a.id, name: a.name, readiness: readinessOf(a).readiness }))}
+            needsReview={store.inbox.countOpen(session.uid)}
+            promo={promo ? { id: promo.id, name: promo.name } : null}
+            preview={preview}
+          />
         }
-        preview={isPreview()}
-      />
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-    </div>
+      >
+        {preview ? <div className="bg-lavender-soft py-1 text-center text-xs text-primary-strong">{copy.preview.banner}</div> : null}
+        {children}
+      </AppShell>
+    </PassportProvider>
   );
 }

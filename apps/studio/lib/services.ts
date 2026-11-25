@@ -7,7 +7,9 @@ import { N8nMcp } from './n8n/mcp';
 import { restExecutionReader, restWorkflowWriter } from './n8n/rest';
 import { OpenAIClient } from './openai';
 import { Registry } from './registry';
+import type { RunsDeps } from './runs';
 import type { StudioSession } from './session-cookie';
+import { getStore } from './store/server';
 
 /** Process-wide pieces: they keep a session or a cache, so they are built once. */
 interface Shared {
@@ -73,6 +75,7 @@ function build(): Shared {
     agentModel: b.agentModel,
     dataSources: b.dataSources,
     maxCallPriceUsd: b.maxCallPriceUsd,
+    flightStaleMinutes: b.flightStaleMinutes,
     log: console,
   };
   return {
@@ -97,4 +100,14 @@ export function services(): Shared {
 export function agentsFor(session: StudioSession): AgentService {
   const s = services();
   return new AgentService({ ...s.deps, gateway: s.gateway }, session);
+}
+
+/** What starting and reading runs needs for one signed-in person: Studio's store and their agent service. */
+export function runsFor(session: StudioSession): RunsDeps {
+  return { store: getStore(), agents: agentsFor(session) };
+}
+
+/** The Gateway scoped to one signed-in person (identity checks, wallet, tasks). */
+export function gatewayAs(session: StudioSession) {
+  return services().gateway.as(session.did);
 }

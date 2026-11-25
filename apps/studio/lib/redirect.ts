@@ -1,7 +1,7 @@
 // Redirect helpers for the auth routes.
 
 /** Only same-site paths, never `//host` or `https://…`: stops "sign in and get sent to a stranger's site". */
-export function safeNext(value: string | null | undefined, fallback = '/agents'): string {
+export function safeNext(value: string | null | undefined, fallback = '/home'): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\r\n]/.test(value)) return fallback;
   return value;
 }

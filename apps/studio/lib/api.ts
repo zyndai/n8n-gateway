@@ -1,7 +1,8 @@
 import 'server-only';
 import { ConfigError, isPreview } from './env';
 import { errorBody, guardWrite, readJson } from './api-guard';
-import { getSession } from './session';
+import { forgetAgents } from './data';
+import { getSession, getSignedInUser, isGuidedDone, type SignedInUser } from './session';
 import type { StudioSession } from './session-cookie';
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -19,7 +20,32 @@ export async function apiSession(request: Request, opts: { write: boolean }): Pr
   }
   try {
     const session = await getSession();
-    return session ?? json(401, { error: 'signed-out' });
+    if (!session) return json(401, { error: 'signed-out' });
+    // The mode gate (DESIGN §2.4): only a guided account that is done reaches the guided routes. A developer-mode or
+    // unfinished account is refused here, whatever its cookie says.
+    if (!isGuidedDone(session.uid)) return json(403, { error: 'mode' });
+    // A write is about to change this person's agents: what the pages remember about them is out of date from now on.
+    if (opts.write) forgetAgents(session.did);
+    return session;
+  } catch (err) {
+    if (err instanceof ConfigError) return json(503, { error: 'not-configured' });
+    throw err;
+  }
+}
+
+/**
+ * The start of an onboarding route: the person must be signed in with Google, but has no Studio cookie yet (they
+ * are choosing, or giving their name). Writes must come from Studio's own pages.
+ */
+export async function apiUser(request: Request, opts: { write: boolean }): Promise<SignedInUser | Response> {
+  if (isPreview()) return json(403, { error: 'preview' });
+  if (opts.write) {
+    const g = guardWrite(request);
+    if (g === 'forbidden') return json(403, { error: 'forbidden' });
+    if (g === 'unsupported') return json(415, { error: 'bad-input' });
+  }
+  try {
+    return (await getSignedInUser()) ?? json(401, { error: 'signed-out' });
   } catch (err) {
     if (err instanceof ConfigError) return json(503, { error: 'not-configured' });
     throw err;

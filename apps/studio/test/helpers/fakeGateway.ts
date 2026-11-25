@@ -1,4 +1,5 @@
-import { GatewayError, type DeveloperApi, type GatewayClient, type ListingPatch, type ListingTotals, type ListingView, type NewListingBody, type TaskView, type WalletView } from '@/lib/gateway/client';
+import type { IdentityResult } from '@/lib/contracts';
+import { GatewayError, type DeveloperApi, type GatewayClient, type ListingPatch, type ListingTotals, type ListingView, type NewListingBody, type ProvisionedDeveloper, type TaskView, type WalletView } from '@/lib/gateway/client';
 
 /** An in-memory Gateway for one developer: listings, wallets, tasks and analytics. */
 export class FakeGateway implements GatewayClient {
@@ -14,8 +15,32 @@ export class FakeGateway implements GatewayClient {
   private n = 0;
   developers: string[] = [];
 
-  provision(): never {
-    throw new Error('not used here');
+  /** Onboarding: what `provision` does. Unset = "not used here". */
+  existingDeveloper: { developerId: string; handle: string; name: string } | null = null;
+  provisionFails: GatewayError | null = null;
+  provisionCalls: { userId: string; name: string }[] = [];
+  lookups: string[] = [];
+  apiKeys: (import('@/lib/gateway/client').CreatedApiKey)[] = [];
+  keyCalls: string[] = [];
+  keysFail = false;
+  /** What `wallet()` says the owner holds; null = the chain could not be read for the owner. */
+  payerBalanceUsd: string | null = '0';
+  /** Passport checks: the answer for the owner, and for each assistant by id. */
+  ownerIdentity: IdentityResult | GatewayError | null = null;
+  agentIdentity = new Map<string, IdentityResult | GatewayError>();
+
+  async provision(userId: string, name: string): Promise<ProvisionedDeveloper> {
+    this.provisionCalls.push({ userId, name });
+    if (this.provisionFails) throw this.provisionFails;
+    if (this.existingDeveloper) return { ...this.existingDeveloper, created: false };
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'user';
+    this.existingDeveloper = { developerId: `zns:dev:${userId}`, handle: `${slug}-x7k2`, name };
+    return { ...this.existingDeveloper, created: true };
+  }
+
+  async findDeveloper(userId: string) {
+    this.lookups.push(userId);
+    return this.existingDeveloper;
   }
 
   /** Add a listing straight to the store (as the dashboard, or another developer, might have). */
@@ -73,12 +98,41 @@ export class FakeGateway implements GatewayClient {
       analytics: async () => this.totals,
       wallet: async (): Promise<WalletView> => {
         if (this.walletFails) throw new GatewayError('chain down', 502, 'GATEWAY_UNAVAILABLE');
-        return { payer: '0x90eba483ad984DeC6F0416e23fe68F138a015583', payerBalanceUsd: '0', listings: this.listings.map((l, i) => ({ listingId: l.id, name: l.name, address: `0x${(i + 1).toString(16).padStart(40, '0')}`, balanceUsd: this.listingBalanceUsd })) };
+        return { payer: '0x90eba483ad984DeC6F0416e23fe68F138a015583', payerBalanceUsd: this.payerBalanceUsd, listings: this.listings.map((l, i) => ({ listingId: l.id, name: l.name, address: `0x${(i + 1).toString(16).padStart(40, '0')}`, balanceUsd: this.listingBalanceUsd })) };
       },
-      listApiKeys: async () => [],
-      createApiKey: async () => Promise.reject(new Error('not used')),
-      rotateApiKey: async () => Promise.reject(new Error('not used')),
-      revokeApiKey: async () => ({}),
+      verifyOwner: async () => {
+        const r = this.ownerIdentity;
+        if (!r) throw new Error('no owner identity set');
+        if (r instanceof GatewayError) throw r;
+        return r;
+      },
+      verifyAgent: async (id) => {
+        const r = this.agentIdentity.get(id);
+        if (!r) throw new GatewayError('Listing not found', 404, 'NOT_FOUND');
+        if (r instanceof GatewayError) throw r;
+        return r;
+      },
+      listApiKeys: async () => this.apiKeys.map((k) => ({ id: k.id, name: k.name, keyPrefix: k.keyPrefix, permissions: k.permissions, spendCapUsd: k.spendCapUsd, expiresAt: k.expiresAt, revokedAt: k.revokedAt })),
+      createApiKey: async (b) => {
+        this.keyCalls.push(`create ${b.name}`);
+        if (this.keysFail) throw new GatewayError('keys down', 502, 'GATEWAY_UNAVAILABLE');
+        const k = { id: `key-${this.apiKeys.length + 1}`, name: b.name, keyPrefix: 'zk_live_', permissions: b.permissions ?? [], spendCapUsd: b.spendCapUsd ?? null, expiresAt: null, revokedAt: null, key: `zk_live_secret_${this.apiKeys.length + 1}` };
+        this.apiKeys.push(k);
+        return k;
+      },
+      rotateApiKey: async (id) => {
+        this.keyCalls.push(`rotate ${id}`);
+        const k = this.apiKeys.find((x) => x.id === id);
+        if (!k) throw new GatewayError('Key not found', 404, 'NOT_FOUND');
+        k.key = `${k.key}_rotated`;
+        return { ...k };
+      },
+      revokeApiKey: async (id) => {
+        this.keyCalls.push(`revoke ${id}`);
+        const k = this.apiKeys.find((x) => x.id === id);
+        if (k) k.revokedAt = new Date().toISOString();
+        return {};
+      },
     };
   }
 }

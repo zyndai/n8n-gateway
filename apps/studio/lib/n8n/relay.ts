@@ -11,6 +11,7 @@ import { NODE } from '../builder/template';
 import { keepIds, renderWorkflowJson, type AgentSpec, type RenderedTool } from '../builder/workflow-json';
 import { isFindStep } from '../builder/network';
 import { parseCalls, normaliseRestExecution } from './progress';
+import { parseReceipts } from './receipts';
 import type { ExecutionReader, WorkflowWriter } from './rest';
 import { checkWorkflow, credentialFixes, type N8nNode, type N8nWorkflow, type PolicyContext, type PolicyResult } from './policy';
 import { parseExecution, parseRequest, toolKey, type RunView } from './runs';
@@ -313,7 +314,7 @@ export class WorkflowRelay {
     const paid = new Set(nodes.filter((n) => (n.type === 'CUSTOM.zyndTool' && !isFindStep(n)) || n.type === 'CUSTOM.zyndAirnodeTool').map((n) => toolKey(n.name)));
     const request = parseRequest(raw);
     const data = isObj(raw) && isObj(raw.data) && isObj(raw.data.resultData) ? raw.data.resultData.runData : undefined;
-    return { ...parseExecution(raw, paid), calls: parseCalls(data, nodes), ...(request ? { request } : {}) };
+    return { ...parseExecution(raw, paid), calls: parseCalls(data, nodes), rawReceipts: parseReceipts(data, nodes), ...(request ? { request } : {}) };
   }
 
   /** The agent's chat runs, newest first (id, status, start time). In-app runs only: the Zynd Trigger's are tasks at the Gateway. */

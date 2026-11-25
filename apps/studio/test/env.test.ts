@@ -13,12 +13,24 @@ describe('parseDataSources', () => {
   it('is empty for nothing or junk', () => {
     for (const raw of [undefined, '', '  ', 'not json', '{"a":1}', '42']) expect(parseDataSources(raw)).toEqual([]);
   });
+  it('keeps one slug of a shared AirnodeHub host, with a trailing slash, and compares whole URLs', () => {
+    const flight = { ...good, name: 'Flight status', listingUrl: 'https://airnodes.api3.org/aerodatabox', operation: 'flightStatusOnDate' };
+    expect(parseDataSources(JSON.stringify([flight]))[0]?.listingUrl).toBe('https://airnodes.api3.org/aerodatabox/');
+    expect(parseDataSources(JSON.stringify([{ ...flight, listingUrl: 'https://airnodes.api3.org/aerodatabox/' }]))[0]?.listingUrl).toBe('https://airnodes.api3.org/aerodatabox/');
+  });
+  it('drops listings with a deeper path, a query, a fragment, a port or user info', () => {
+    for (const listingUrl of ['https://airnodes.api3.org/a/b/', 'https://airnodes.api3.org/a/?x=1', 'https://airnodes.api3.org/a/#f', 'https://airnodes.api3.org:8443/a/', 'https://u@airnodes.api3.org/a/', 'https://airnodes.api3.org/A/']) {
+      expect(parseDataSources(JSON.stringify([{ ...good, listingUrl }])), listingUrl).toEqual([]);
+    }
+  });
 });
 
 describe('builderEnv', () => {
   const env = { OPENAI_API_KEY: 'sk-test', OPENAI_MODEL: 'gpt-5', N8N_OPENAI_CREDENTIAL_ID: 'cred1' };
   it('reads the settings with defaults', () => {
-    expect(builderEnv(env)).toMatchObject({ openAiApiKey: 'sk-test', openAiModel: 'gpt-5', agentModel: 'gpt-5.4-mini', openAiCredentialId: 'cred1', agentDnsUrl: 'https://zns01.zynd.ai', maxCallPriceUsd: '0.25', dataSources: [] });
+    expect(builderEnv(env)).toMatchObject({ openAiApiKey: 'sk-test', openAiModel: 'gpt-5', agentModel: 'gpt-5.4-mini', openAiCredentialId: 'cred1', agentDnsUrl: 'https://zns01.zynd.ai', maxCallPriceUsd: '0.25', dataSources: [], flightStaleMinutes: 180 });
+    expect(builderEnv({ ...env, FLIGHT_STALE_MINUTES: '45' }).flightStaleMinutes).toBe(45);
+    expect(builderEnv({ ...env, FLIGHT_STALE_MINUTES: 'soon' }).flightStaleMinutes).toBe(180);
   });
   it('names what is missing without printing a value', () => {
     try {

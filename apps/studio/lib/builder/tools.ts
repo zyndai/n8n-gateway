@@ -5,6 +5,7 @@
 // decision, not the model's: `progress("ready")` is refused until a test run has answered since the last change.
 // When a test fails because a helper did not answer, Studio repairs the agent itself (switch the helper's input type,
 // then leave the helper out) and tests again, within the test budget.
+import type { AssistantPurpose } from '../contracts';
 import type { DataSource } from '../env';
 import type { ToolSpec } from '../openai';
 import { McpError } from '../n8n/mcp';
@@ -16,7 +17,7 @@ import type { Helper } from '../types';
 import { copy } from '../copy';
 import { formatUsd } from '../format';
 import { BUILD_STEPS, type BuildEvent, type BuildStep, type Part, type PartState, type Preview } from './events';
-import { NAME_LIMIT, SUMMARY_LIMIT } from './limits';
+import { NAME_LIMIT, PURPOSE_LIMIT, SUMMARY_LIMIT } from './limits';
 import type { AgentEdit, ToolInfo } from './edit';
 import type { AgentSpec, RenderedTool } from './workflow-json';
 
@@ -30,6 +31,8 @@ export interface BuilderToolsDeps {
   zyndCredentialName: string;
   /** What is left in the agent's own wallet, USD, or null when unknown. Checked once before the first test. */
   balance?: () => Promise<string | null>;
+  /** Remembers what the assistant reads, its rule and what it asks before acting (Studio's own store; PRD R6). */
+  purpose?: (listingId: string, purpose: Partial<AssistantPurpose>) => void;
   emit(event: BuildEvent): void;
   log?: Pick<Console, 'warn'>;
   /** How long a test run may take, and how often it is checked. */
@@ -71,6 +74,8 @@ const USD = /^\d{1,3}(\.\d{1,6})?$/;
 const clip = (s: string) => (s.length > OUTPUT_MAX ? `${s.slice(0, OUTPUT_MAX)}\n…[cut: ${s.length - OUTPUT_MAX} more characters]` : s);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** One plain line: control characters and runs of spaces become one space (these words are shown to the owner). */
+const line1 = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const fail = (error: string, extra: Record<string, unknown> = {}) => JSON.stringify({ error, ...extra });
 const ok = (data: unknown) => clip(typeof data === 'string' ? data : JSON.stringify(data));
 
@@ -101,6 +106,9 @@ export const TOOL_SPECS: ToolSpec[] = [
         helper_ids: { type: 'array', items: { type: 'string' }, description: 'Ids returned by find_helpers.' },
         data_sources: { type: 'array', items: { type: 'string' }, description: 'Names returned by list_data_sources.' },
         suggested_price_usd: { type: 'string', description: 'What other agents pay per use, e.g. "0.15".' },
+        reads: { type: 'string', description: `What the assistant reads, in a few plain words, e.g. "Flight status from AirnodeHub". ${PURPOSE_LIMIT} characters at most.` },
+        rule: { type: 'string', description: `The rule it applies, in one plain sentence, e.g. "Flag a delay over 30 minutes or a cancellation". ${PURPOSE_LIMIT} characters at most.` },
+        asks_before: { type: 'string', description: `What it asks the person before doing, e.g. "Sending an update to a client". Empty when it never needs approval. ${PURPOSE_LIMIT} characters at most.` },
       },
       ['name', 'description'],
     ),
@@ -269,10 +277,19 @@ export function createBuilderTools(deps: BuilderToolsDeps): BuilderTools {
     const asked = str(a.suggested_price_usd, 12);
     const price = USD.test(asked) ? asked : DEFAULT_PRICE;
     const preview: Preview = { name, does: description, helpers: list, costUsd: fromMicro(cost), suggestedPriceUsd: price };
+    // What it reads, its rule and what it asks before acting: kept for the owner's review (a missing part is left as it was).
+    const purpose: Partial<AssistantPurpose> = {};
+    if ('reads' in a) purpose.reads = line1(a.reads, PURPOSE_LIMIT) || null;
+    if ('rule' in a) purpose.rule = line1(a.rule, PURPOSE_LIMIT) || null;
+    if ('asks_before' in a) purpose.asksBefore = line1(a.asks_before, PURPOSE_LIMIT) || null;
+    if (purpose.reads) preview.reads = purpose.reads;
+    if (purpose.rule) preview.rule = purpose.rule;
+    if (purpose.asksBefore) preview.asksBefore = purpose.asksBefore;
 
     // An agent that is already built keeps the price its owner has: only the first build suggests one.
     await deps.save({ name, summary: description, ...(deps.relay.workflowId ? {} : { priceUsd: price }) });
     deps.listing.name = name;
+    if (Object.keys(purpose).length > 0) deps.purpose?.(deps.listing.id, purpose);
     deps.emit({ type: 'preview', preview });
     brainDetail = description;
     const building = !deps.relay.workflowId;
