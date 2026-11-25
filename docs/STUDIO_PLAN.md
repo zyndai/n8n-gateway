@@ -379,6 +379,27 @@ n8n findings for S5 (2026-11-17, REST API v1.1.1, throwaway workflows archived):
 
 ---
 
+## Guided experience: phase status (26 November 2026)
+
+The guided experience is specified in [studio/PRD.md](studio/PRD.md), [studio/DESIGN.md](studio/DESIGN.md) and [studio/DESIGN_SYSTEM.md](studio/DESIGN_SYSTEM.md), in phases P0 to P11. "Built" means implemented and covered by tests; "live" steps (a paid call, a real provision, a build, a publish) need the owner's go-ahead and have **not** been run.
+
+| Phase | What | State |
+| --- | --- | --- |
+| P0 | PRD, design, design system, contracts | ✅ docs and `lib/contracts.ts` (updated where the build differed: see the "As built" notes in DESIGN.md) |
+| P1 | Design system: tokens, `ui/*`, `ds/*`, Storybook | ✅ built; ⏳ the owner's sign-off on the look |
+| P2 | App shell and restyle | ✅ sidebar shell, passport dialog, assistant page (Overview, Make changes, Activity, Settings), builder in the new shell, "assistant" wording; checked in preview at phone width; ⏳ the four-width visual pass on a wide screen |
+| P3 | Studio store and onboarding (R1, R2) | ✅ SQLite store, `/welcome`, `/welcome/name`, `/developer`, mode gate; every stage, reload, double click and outage is tested; ⏳ a real Google run |
+| P4 | Identity proofs and passports (R3) | ✅ Gateway `IdentityProof` and routes, Studio passports; checked against a fake registry and the SDK vectors; ⏳ the live registry (owner Verify; Counterparty Check as the published example) |
+| P5 | Balances (R5) | ✅ read model, `/api/balances`, Home and assistant balances; ⏳ one real `/wallet` read and `X402_ASSET` confirmed on the server |
+| P6 | Flight source, receipts, charge safety | ✅ path-based AirnodeHub URLs in the Gateway, the n8n node and Studio; receipts (allow-listed fields); idempotent runs; ⏳ **the one real $0.05 `flightStatusOnDate` call** (to record the real response and set the stale window) |
+| P7 | Home (R4) | ✅ |
+| P8 | Chat with @ (R4) | ✅ one thread per assistant, picker, hand-off from Home, receipts and draft cards; ⏳ send and receive against a real assistant |
+| P9 | Review inbox | ✅ items created once per run, Needs you / Held / Done, drawer, approve and dismiss (in the app only) |
+| P10 | Samples, share preview, live publish (R7) | ✅ labelled samples and share preview; ⏳ publishing Flight Watch live and checking its passport (owner's go-ahead) |
+| P11 | Measurement, demo, rehearsal | ✅ events, `npm run metrics -w apps/studio`, demo script; ⏳ the rehearsals |
+
+**Open for the owner, before the showcase:** fund the platform wallet; add the AeroDataBox entry to `AIRNODE_SOURCES` and `STUDIO_DB_PATH` (and the `/data` volume) on the server; confirm `X402_ASSET` is aUSD; choose the demo flight and date; give marketing's earnings figures (the share preview uses placeholders); say which dashboard address "Developer setup" links to (`DASHBOARD_URL`); the earlier items (subdomain, Supabase redirect, server env copies) still stand.
+
 ## Phases
 
 | Phase | Goal | Exit gate |

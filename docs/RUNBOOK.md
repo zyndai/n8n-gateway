@@ -122,7 +122,7 @@ If a bad release is a bad migration, fix forward with a new migration; Drizzle r
 
 ## Zynd Studio
 
-Studio (`apps/studio`, [plan](STUDIO_PLAN.md)) is one more container next to the Gateway and n8n. It has no database and is not needed by either.
+Studio (`apps/studio`, [plan](STUDIO_PLAN.md)) is one more container next to the Gateway and n8n. It is not needed by either. It has no use of the shared database: what only Studio keeps (a person's choice of experience, their name, the review inbox, activity) is in its own SQLite file, see [Studio's own data](#studios-own-data) below.
 
 **Server setup, once**
 
@@ -174,4 +174,14 @@ Things to know when it runs:
 
 **Check.** `curl https://studio.thenorthbound.agency/api/health` answers `{"ok":true}`. `docker logs zynd-studio` shows setup failures as `sign-in setup failed at "identity" | "key" | "credential"`: `identity` = the Gateway or registry (check `STUDIO_SERVICE_TOKEN`, `AGENTDNS_WEBHOOK_SECRET`), `key` = the Gateway's API key route, `credential` = n8n (check `N8N_API_KEY`, `N8N_MCP_TOKEN`). Setup is safe to retry: a person signing in again resumes where it stopped.
 
-**Rollback.** Redeploy an earlier commit, or `docker rm -f zynd-studio` (the Gateway and n8n do not notice). Studio keeps nothing: sign-in is Supabase's and agents are Gateway listings.
+**Rollback.** Redeploy an earlier commit, or `docker rm -f zynd-studio` (the Gateway and n8n do not notice). Sign-in is Supabase's and assistants are Gateway listings; the only thing Studio itself keeps is its SQLite file (next section), which survives a rollback because it is a volume.
+
+### Studio's own data
+
+Studio keeps one SQLite file, `/data/studio.db` in the container (volume `zynd-studio-data`, set by `deploy.sh` and `docker-compose.yml`). It holds the guided onboarding stage and typed name, the last passport check, what each assistant reads and asks before, the review inbox, activity and the message keys that stop a retried message from charging twice. It holds no secrets, but names and draft text are personal data: the file is created mode 600 and should be backed up with the same care. It needs Node 22.13 or newer (the image uses `node:22-alpine`).
+
+- **Back up (nightly).** `docker exec zynd-studio node -e "const {DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('/data/studio.db');d.exec(\"VACUUM INTO '/data/backup.db'\")"` then copy `/data/backup.db` off the volume. (`sqlite3 /data/studio.db ".backup …"` does the same where the `sqlite3` tool is installed.)
+- **Restore.** Stop Studio, put the backup at `/data/studio.db` (delete `studio.db-wal` and `studio.db-shm`), start it. Losing the file only loses Studio-side history: identities, assistants and balances live in the Gateway and on the chain. A person whose row is gone sees the choice once more and keeps their handle (Studio asks the Gateway first).
+- **Corrupt or from a newer build.** Studio refuses to start the store and the pages show the error page; restore from backup. A file from a newer build is refused rather than guessed at.
+- **The funnel.** Run `npm run metrics -w apps/studio` with `STUDIO_DB_PATH` pointing at a copy of the file. It prints the guided funnel with denominators and the guardrails (duplicate claims should be zero).
+- **Gateway settings Studio relies on.** `X402_ASSET` must be aUSD (`0xbeA3…C791808`, token name "AirnodeHub USD", version 1, 6 decimals) so balances read in the token the assistants pay in, and `AIRNODE_PATH_HOSTS` (default `airnodes.api3.org`) lets listings served at their own path (such as `https://airnodes.api3.org/aerodatabox/`) be called.

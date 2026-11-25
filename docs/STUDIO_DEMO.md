@@ -122,6 +122,20 @@ Do this before the next run, so each run starts as the first one:
 
 ---
 
+## The API3 showcase: the guided sequence
+
+For the marketing showcase (Flight Watch through AirnodeHub), run these five steps from a **fresh Google account**. Each is labelled live or sample, and the sample parts must be said out loud as samples. Nothing here sends a message to a client.
+
+| # | Step | Live or sample | What to show |
+| --- | --- | --- | --- |
+| 1 | Sign in, choose **Guided setup**, type **Maya Rao** | Live | The claimed username (for example @maya-rao-x7k2), then **Verify identity** passing |
+| 2 | **Create an assistant**: "Watch my clients' flights"; confirm what it reads, its rule and what it asks before; name it **Flight Watch** | Live | Its passport as a draft: it shows a Draft ID and "Couldn't verify: not on the network yet" |
+| 3 | From Home type **@Flight Watch** and ask about the demo flight on its date | Live (one $0.05 flight check) | The answer, the source receipt (signed time, cost, whose balance paid) and the balance beside the assistant |
+| 4 | Open the drafted client update and **Approve** it | Live; the held case is a labelled replay | "Approved, not sent". Then show a stale or unavailable answer arriving in **Held** (use the preview replay: `STUDIO_PREVIEW=1`) |
+| 5 | Open **See how it will look**, **Publish**, then **Check its passport** | Publish and verify live; reliability and earnings are **samples** | The passport now verifies. Say clearly that "97% sample reliability" and the earnings split are illustrations |
+
+**Before the run:** the platform wallet holds test aUSD; `AIRNODE_SOURCES` has the flight source; the Gateway has `X402_ASSET` set to aUSD and `AIRNODE_PATH_HOSTS` including `airnodes.api3.org`; the demo flight and date are agreed (ideally at an airport AeroDataBox tracks live, otherwise the receipt says "scheduled times only"). **After:** delete the test assistant, and note the time to the first result and where the person paused. Do the sequence three times in a row from fresh accounts before showing anyone; two colleagues who did not build it should then try it unaided (PRD §9).
+
 ## Rehearsal log
 
 Fill this in at each rehearsal on the live server (S4.4). The exit gate is two runs in a row, start to finish, without touching n8n or a terminal.
