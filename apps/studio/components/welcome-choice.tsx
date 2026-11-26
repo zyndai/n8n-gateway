@@ -31,8 +31,8 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
       const body = (await res.json().catch(() => ({}))) as Partial<OnboardingResponse> & { error?: string; profile?: AccountProfile };
       if (res.ok && body.next) {
         if (body.profile?.returning && body.profile.handle && experience === 'guided') toast.success(c.welcomeBack(body.profile.handle), { description: c.welcomeBackBody });
-        router.replace(body.next);
-        router.refresh();
+        // A full load: the person's account has just changed, so the app starts fresh (and the layout fills its data cache).
+        window.location.replace(body.next);
         return;
       }
       // Already chosen earlier (another tab, a reload): carry on where they stand.
@@ -53,8 +53,8 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
   return (
     <div className="space-y-6">
       <div className="space-y-2 text-center">
-        <h1 className="text-doc-title">{c.title}</h1>
-        <p className="text-sm text-muted-foreground">{c.subtitle}</p>
+        <h1 className="text-heading">{c.title}</h1>
+        <p className="text-body text-muted-foreground">{c.subtitle}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label={c.title}>
         {cards.map(({ id, icon: Icon, title, body }) => (
@@ -64,7 +64,7 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
             </span>
             <div className="flex-1 space-y-1">
               <h2 className="text-title">{title}</h2>
-              <p className="text-sm text-muted-foreground">{body}</p>
+              <p className="text-small text-muted-foreground">{body}</p>
             </div>
             <Button variant={id === 'guided' ? 'default' : 'outline'} disabled={busy !== null} onClick={() => void choose(id)} aria-label={`${c.choose}: ${title}`}>
               {busy === id ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
@@ -74,7 +74,7 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
         ))}
       </div>
       {error ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-small text-destructive">
           {error}
         </p>
       ) : null}

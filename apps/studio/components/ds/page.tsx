@@ -5,9 +5,9 @@ import { Badge } from '@/components/ui/badge';
 import { copy } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 
-/** A page title in the serif face (Instrument Serif), used for the Home headline and the /chat empty state. */
-export function SerifTitle({ children, as: Tag = 'h1', className }: { children: React.ReactNode; as?: 'p' | 'h1' | 'h2' | 'span'; className?: string }) {
-  return <Tag className={cn('font-serif text-[2.5rem] leading-[1.1] font-normal tracking-tight sm:text-[3rem]', className)}>{children}</Tag>;
+/** The big page title (Inter, `text-display`), used for the Home headline and the /chat empty state. */
+export function PageTitle({ children, as: Tag = 'h1', className }: { children: React.ReactNode; as?: 'p' | 'h1' | 'h2' | 'span'; className?: string }) {
+  return <Tag className={cn('text-display', className)}>{children}</Tag>;
 }
 
 /** A flat card with a muted icon, a title and optional controls on the right. */
@@ -51,7 +51,7 @@ export function EmptyState({ icon: Icon, title, body, children, className }: { i
           <Icon className="size-5" aria-hidden />
         </span>
       ) : null}
-      <p className="text-[0.9375rem] font-semibold">{title}</p>
+      <p className="text-body font-semibold">{title}</p>
       {body ? <p className="max-w-sm text-small text-muted-foreground">{body}</p> : null}
       {children ? <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div> : null}
     </div>

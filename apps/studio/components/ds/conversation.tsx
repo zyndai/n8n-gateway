@@ -57,7 +57,7 @@ export function UserMessage({ text, name, onEdit }: { text: string; name: string
               onEdit?.(next);
             }}
           >
-            <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="text-chat-user min-h-24" autoFocus aria-label={copy.ds.edit} />
+            <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="text-lead min-h-24" autoFocus aria-label={copy.ds.edit} />
             <div className="flex gap-2">
               <Button type="submit" size="sm">
                 {copy.ds.sendEdited}
@@ -77,7 +77,7 @@ export function UserMessage({ text, name, onEdit }: { text: string; name: string
           </form>
         ) : (
           <>
-            <p className="text-chat-user whitespace-pre-wrap break-words">{text}</p>
+            <p className="text-lead whitespace-pre-wrap break-words">{text}</p>
             <div className="mt-2 flex gap-1 text-muted-foreground">
               {onEdit ? (
                 <Button variant="ghost" size="icon-sm" aria-label={copy.ds.edit} title={copy.ds.edit} onClick={() => setEditing(true)}>
@@ -136,7 +136,7 @@ export function AssistantMessage({
   if (status === 'thinking') {
     return (
       <article aria-label={name}>
-        <div role="status" className="inline-flex max-w-full items-center gap-2 rounded-md bg-track py-1 pl-2 pr-4 text-sm font-medium text-foreground sm:gap-3 sm:pr-6 sm:text-base">
+        <div role="status" className="inline-flex max-w-full items-center gap-2 rounded-md bg-track py-1 pl-2 pr-4 text-small font-medium text-foreground sm:gap-3 sm:pr-6 sm:text-body">
           <ThinkingOrb state="composing" size={64} theme="light" color="#6048ed" className="!size-12 shrink-0 sm:!size-16" aria-hidden />
           <span>{step ?? copy.ds.message.thinking}</span>
         </div>
@@ -150,7 +150,7 @@ export function AssistantMessage({
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {status === 'error' ? (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-chat-assistant">{error ?? copy.ds.message.failed}</p>
+            <p className="text-body">{error ?? copy.ds.message.failed}</p>
             {onRetry ? (
               <Button variant="outline" size="sm" onClick={onRetry}>
                 <RotateCcw aria-hidden />
@@ -159,7 +159,7 @@ export function AssistantMessage({
             ) : null}
           </div>
         ) : (
-          <StreamingText key={text} text={text ?? ''} animate={status === 'streaming'} onDone={onStreamDone} className="text-chat-assistant" />
+          <StreamingText key={text} text={text ?? ''} animate={status === 'streaming'} onDone={onStreamDone} className="text-body" />
         )}
         {status === 'done' && children ? <div className="flex flex-col gap-3">{children}</div> : null}
         {/* Screen readers hear the finished answer once, not every chunk. */}
@@ -254,11 +254,11 @@ export function ArtifactCard({
       </span>
       <div className="min-w-0 flex-1">
         {onOpen ? (
-          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-[0.9375rem] font-semibold outline-none hover:text-foreground focus-visible:underline">
+          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-body font-semibold outline-none hover:text-foreground focus-visible:underline">
             {title}
           </button>
         ) : (
-          <p className="truncate text-[0.9375rem] font-semibold">{title}</p>
+          <p className="truncate text-body font-semibold">{title}</p>
         )}
         {subtitle ? <p className="truncate text-small text-muted-foreground">{subtitle}</p> : null}
       </div>

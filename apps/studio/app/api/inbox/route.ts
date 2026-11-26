@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (session instanceof Response) return session;
   try {
     const state = new URL(request.url).searchParams.get('state') === 'open' ? 'open' : 'all';
-    return json(200, { items: getStore().inbox.list(session.uid, state) });
+    return json(200, { items: getStore().inbox.list(session.uid, state, 200) });
   } catch (err) {
     return apiFailure(err, 'GET /api/inbox');
   }

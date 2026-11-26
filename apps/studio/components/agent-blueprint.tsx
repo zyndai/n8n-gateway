@@ -31,7 +31,7 @@ function Block({ part, className }: { part: Part; className?: string }) {
   const title = part.kind === 'helper' || part.kind === 'source' ? (part.label ?? copy.build.parts[part.kind]) : copy.build.parts[part.kind];
   return (
     <div
-      className={cn('flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors duration-300 animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none', LOOK[part.state], className)}
+      className={cn('flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-small transition-colors duration-300 animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none', LOOK[part.state], className)}
       title={`${title}: ${copy.build.states[part.state]}`}
     >
       <Icon className={cn('size-3.5 shrink-0', part.state === 'failed' ? 'text-destructive' : part.state === 'planned' ? 'text-muted-foreground' : 'text-foreground/70')} aria-hidden />
@@ -56,7 +56,7 @@ function ToolRow({ part }: { part: Part }) {
   const name = part.kind === 'web' ? copy.build.parts.web : (part.label ?? copy.build.parts[part.kind]);
   return (
     <li
-      className={cn('flex items-start gap-2 rounded-md border px-2 py-1.5 text-xs transition-colors duration-300 animate-in fade-in slide-in-from-left-1 motion-reduce:animate-none', LOOK[part.state])}
+      className={cn('flex items-start gap-2 rounded-md border px-2 py-1.5 text-small transition-colors duration-300 animate-in fade-in slide-in-from-left-1 motion-reduce:animate-none', LOOK[part.state])}
       title={copy.build.states[part.state]}
     >
       <Icon className={cn('mt-0.5 size-3.5 shrink-0', part.state === 'failed' ? 'text-destructive' : 'text-foreground/60')} aria-hidden />
@@ -101,7 +101,7 @@ export function AgentBlueprint({ parts }: { parts: Part[] }) {
       {brain ? (
         <div className={cn('rounded-xl border p-2 transition-colors duration-300', brain.state === 'planned' ? 'border-dashed' : brain.state === 'testing' || brain.state === 'used' ? 'border-primary/40' : '')}>
           <Block part={brain} className="border-0 bg-transparent px-0.5 py-0.5 ring-0" />
-          <p className="mt-2 px-0.5 text-[11px] font-medium text-muted-foreground">{copy.build.usesTitle}</p>
+          <p className="mt-2 px-0.5 text-caption font-medium text-muted-foreground">{copy.build.usesTitle}</p>
           {tools.length ? (
             <ul className="mt-1 space-y-1">
               {tools.map((t) => (
@@ -109,7 +109,7 @@ export function AgentBlueprint({ parts }: { parts: Part[] }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-1 px-0.5 text-xs text-muted-foreground">{copy.build.noTools}</p>
+            <p className="mt-1 px-0.5 text-small text-muted-foreground">{copy.build.noTools}</p>
           )}
         </div>
       ) : null}
@@ -124,7 +124,7 @@ export function BuildActivity({ items }: { items: Activity[] }) {
   return (
     <ol className="space-y-2" aria-live="polite">
       {items.map((a) => (
-        <li key={a.id} className="flex items-start gap-2 text-xs leading-5 animate-in fade-in motion-reduce:animate-none">
+        <li key={a.id} className="flex items-start gap-2 text-small leading-5 animate-in fade-in motion-reduce:animate-none">
           {a.state === 'running' ? (
             <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
           ) : a.state === 'done' ? (

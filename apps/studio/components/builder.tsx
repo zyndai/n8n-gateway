@@ -2,16 +2,17 @@
 
 import { Loader2, Send, Square } from '@/components/icons';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { AgentBlueprint, BuildActivity, partsFromDraft } from '@/components/agent-blueprint';
+import { BuilderBodySkeleton } from '@/components/ds/skeletons';
 import { applyEvent, currentActivity, decodeEvents, newView, type Activity, type BuildEvent, type BuildView, type Part, type Preview } from '@/lib/builder/events';
 import { apiMessage, copy } from '@/lib/copy';
 import { formatUsd } from '@/lib/format';
+import { refreshAssistants, useQueryClient } from '@/lib/queries';
 import { SAMPLE_BUILD, SAMPLE_BUILD_ASK, SAMPLE_EDIT, sampleBuildScript, sampleEditScript } from '@/lib/sample';
 import { useStoredText } from '@/lib/use-stored';
 import type { BuilderMode, Helper } from '@/lib/types';
@@ -111,12 +112,12 @@ function parseSaved(raw: string | null | undefined): Saved | null {
 export function Builder(props: { mode: BuilderMode; agentId?: string; initialIdea?: string; editing?: { live: boolean } }) {
   // Come back to the same conversation after a reload (kept in this browser, per agent).
   const raw = useStoredText(props.mode === 'live' && props.agentId ? storeKey(props.agentId) : null);
-  if (raw === undefined) return <div className="h-[28rem] animate-pulse rounded-xl border bg-card" aria-hidden />;
+  if (raw === undefined) return <BuilderBodySkeleton />;
   return <BuilderView {...props} saved={parseSaved(raw)} />;
 }
 
 function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, saved }: { mode: BuilderMode; agentId?: string; initialIdea?: string; editing?: { live: boolean }; saved: Saved | null }) {
-  const router = useRouter();
+  const client = useQueryClient();
   const [messages, setMessages] = useState<Msg[]>(saved?.messages ?? []);
   const [input, setInput] = useState(initialIdea ?? '');
   const [draft, setDraft] = useState<Draft>(saved?.draft ?? { helpers: [] });
@@ -173,11 +174,11 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
       setJob(null);
       setStopping(false);
       if (v.live === 'updated') toast.success(copy.edit.live.updated);
-      // What the agent is called and what it does may have changed: the page above the chat shows them, and the
-      // agent list (kept in the browser for a moment) must show the new agent too.
-      router.refresh();
+      // What the agent is called and what it does may have changed: the page above the chat and the sidebar show them,
+      // so the browser's list of assistants is read again.
+      void refreshAssistants(client);
     },
-    [router],
+    [client],
   );
 
   /** Follows a job until it ends, picking the stream up again when it drops (a proxy, a sleeping laptop). */
@@ -271,6 +272,8 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
         if (!res.ok || !body.id) throw new PlainError(apiMessage(body.error));
         id = body.id;
         setAgentId(id);
+        // The new assistant shows in the sidebar at once.
+        void refreshAssistants(client);
         window.history.replaceState(null, '', `/agents/new?agent=${encodeURIComponent(id)}`);
         if (body.credit?.status === 'sent') toast.success(copy.create.creditSent(formatUsd(body.credit.amountUsd)));
         else if (body.credit?.status === 'failed' || body.credit?.reason === 'low-balance') toast(copy.create.creditNone);
@@ -335,23 +338,23 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <Card className={cn('flex min-h-[24rem] flex-col gap-0 py-0 shadow-none', editing ? 'h-[min(34rem,calc(100vh-17rem))]' : 'h-[min(36rem,calc(100vh-11rem))] min-h-[28rem]')}>
         <CardHeader className="gap-0 border-b px-5 py-4">
-          <CardTitle className="text-[15px]">{chatTitle}</CardTitle>
+          <CardTitle className="text-body">{chatTitle}</CardTitle>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col px-0">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
             {mode === 'off' ? (
-              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{copy.create.notReady}</p>
+              <p className="rounded-lg border border-dashed p-4 text-body text-muted-foreground">{copy.create.notReady}</p>
             ) : shown.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{editing ? (editing.live ? copy.edit.introLive : copy.edit.intro) : copy.create.placeholder}</p>
+              <p className="text-body text-muted-foreground">{editing ? (editing.live ? copy.edit.introLive : copy.edit.intro) : copy.create.placeholder}</p>
             ) : null}
             {shown.map((m, i) => (
               <div key={i} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                <p className={cn('max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-6 whitespace-pre-wrap', m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>{m.text}</p>
+                <p className={cn('max-w-[85%] rounded-2xl px-4 py-2.5 text-body whitespace-pre-wrap', m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>{m.text}</p>
               </div>
             ))}
             {thinking ? (
               <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-2 rounded-2xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 rounded-2xl bg-secondary px-4 py-2.5 text-body text-muted-foreground">
                   <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
                   <span className="min-w-0 break-words">{working}</span>
                 </p>
@@ -413,25 +416,25 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
         {showAgent ? (
           <Card className="gap-0 py-0 shadow-none">
             <CardHeader className="gap-0 border-b px-5 py-4">
-              <CardTitle className="text-[15px]">{copy.create.previewTitle}</CardTitle>
+              <CardTitle className="text-body">{copy.create.previewTitle}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5 px-5 py-5">
               {atStep > 0 || thinking || done ? <StepBar labels={stepLabels} at={atStep} /> : null}
               {!editing && (view.name || view.does) ? (
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold">{view.name ?? <Pending />}</p>
-                  <p className="text-sm leading-6 text-muted-foreground">{view.does ?? <Pending />}</p>
+                  <p className="text-body font-semibold">{view.name ?? <Pending />}</p>
+                  <p className="text-body text-muted-foreground">{view.does ?? <Pending />}</p>
                 </div>
               ) : null}
               {picture.length ? (
                 <AgentBlueprint parts={picture} />
               ) : (
-                <p className="text-sm text-muted-foreground">{copy.create.previewEmpty}</p>
+                <p className="text-small text-muted-foreground">{copy.create.previewEmpty}</p>
               )}
               {!editing && view.costUsd ? (
                 <Field label={copy.create.costLabel}>
                   <span className="font-medium tabular-nums">{formatUsd(view.costUsd)}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{copy.create.costNote}</span>
+                  <span className="mt-0.5 block text-small text-muted-foreground">{copy.create.costNote}</span>
                 </Field>
               ) : null}
               {done && !editing ? (
@@ -446,7 +449,7 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
         {lines.length ? (
           <Card className="gap-0 py-0 shadow-none">
             <CardHeader className="gap-0 border-b px-5 py-4">
-              <CardTitle className="text-[15px]">{copy.create.activityTitle}</CardTitle>
+              <CardTitle className="text-body">{copy.create.activityTitle}</CardTitle>
             </CardHeader>
             <CardContent className="max-h-72 overflow-y-auto px-5 py-4">
               <BuildActivity items={lines} />
@@ -468,7 +471,7 @@ function StepBar({ labels, at }: { labels: readonly string[]; at: number }) {
         return (
           <li key={label} aria-current={state === 'active' ? 'step' : undefined}>
             <div className={cn('h-1 rounded-full transition-colors duration-500', state === 'done' ? 'bg-success' : state === 'active' ? 'animate-pulse bg-primary motion-reduce:animate-none' : 'bg-muted')} />
-            <span className={cn('mt-1.5 block text-[11px] leading-tight', state === 'todo' ? 'text-muted-foreground' : 'font-medium')}>{label}</span>
+            <span className={cn('mt-1.5 block text-caption leading-tight', state === 'todo' ? 'text-muted-foreground' : 'font-medium')}>{label}</span>
           </li>
         );
       })}
@@ -479,8 +482,8 @@ function StepBar({ labels, at }: { labels: readonly string[]; at: number }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <div className="text-sm leading-6">{children}</div>
+      <p className="text-small font-medium text-muted-foreground">{label}</p>
+      <div className="text-body">{children}</div>
     </div>
   );
 }

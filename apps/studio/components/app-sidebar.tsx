@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { PromoCard, ProfileSelector, Sidebar, SidebarAssistantItem, SidebarNavItem, SidebarSection, markerFor } from '@/components/ds';
 import { useAccountMenu } from '@/components/account-menu';
 import { Logo } from '@/components/logo';
+import { SidebarListSkeleton } from '@/components/ds/skeletons';
 import { usePassports } from '@/components/passport-provider';
 import type { Readiness } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
@@ -24,7 +25,8 @@ export function AppSidebar({
   preview,
 }: {
   viewer: { name: string; handle: string };
-  assistants: SidebarAssistant[];
+  /** `undefined` while nothing has been read yet: the list shows placeholders. */
+  assistants: SidebarAssistant[] | undefined;
   needsReview: number;
   /** A ready assistant that is not published yet, to offer sharing. */
   promo: { id: string; name: string } | null;
@@ -53,7 +55,9 @@ export function AppSidebar({
         <SidebarNavItem href="/review" icon={ClipboardCheck} label={n.review} active={is('/review')} count={needsReview} />
       </SidebarSection>
       <SidebarSection title={copy.shell.assistants} action={{ label: copy.shell.create, href: '/agents/new' }}>
-        {assistants.length === 0 ? (
+        {assistants === undefined ? (
+          <SidebarListSkeleton />
+        ) : assistants.length === 0 ? (
           <p className="px-3 py-1 text-small text-muted-foreground">{copy.shell.noAssistants}</p>
         ) : (
           assistants.map((a) => <SidebarAssistantItem key={a.id} href={`/agents/${a.id}`} name={a.name} marker={markerFor(a.id)} readiness={a.readiness} active={is(`/agents/${a.id}`)} />)

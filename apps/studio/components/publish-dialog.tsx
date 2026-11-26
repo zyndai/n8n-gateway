@@ -1,7 +1,6 @@
 'use client';
 
 import { Loader2, Rocket } from '@/components/icons';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,12 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { apiMessage, copy } from '@/lib/copy';
+import { patchAssistant, refreshAssistants, useQueryClient } from '@/lib/queries';
 import type { Agent, BuilderMode } from '@/lib/types';
 
 export const DESCRIPTION_MAX = 200;
 
 export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode }) {
-  const router = useRouter();
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(agent.name);
@@ -46,7 +46,9 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
       }
       setOpen(false);
       toast.success(copy.publish.done);
-      router.refresh();
+      // Live at once on screen; the list is read again for what only the server knows (its network ID).
+      patchAssistant(client, agent.id, { status: 'live', name: name.trim(), summary: description.trim(), priceUsd: price.trim() });
+      void refreshAssistants(client);
     } catch {
       setProblem(copy.errors.generic);
     } finally {
@@ -75,7 +77,7 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
           <div className="space-y-2">
             <Label htmlFor="pub-desc">{copy.publish.description}</Label>
             <Textarea id="pub-desc" value={description} maxLength={DESCRIPTION_MAX} rows={3} onChange={(e) => setDescription(e.target.value)} />
-            <p className="text-right text-xs tabular-nums text-muted-foreground">
+            <p className="text-right text-small tabular-nums text-muted-foreground">
               {description.length}/{DESCRIPTION_MAX}
             </p>
           </div>
@@ -83,9 +85,9 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
             <Label htmlFor="pub-price">{copy.publish.price}</Label>
             <Input id="pub-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className="max-w-32 tabular-nums" />
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">{copy.publish.note}</p>
+          <p className="text-small leading-5 text-muted-foreground">{copy.publish.note}</p>
           {problem ? (
-            <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-small">
               {problem}
             </p>
           ) : null}

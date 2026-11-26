@@ -4,9 +4,12 @@ import { LogOut, Settings, ShieldCheck } from '@/components/icons';
 import type { ProfileMenuItem } from '@/components/ds';
 import { usePassports } from '@/components/passport-provider';
 import { copy } from '@/lib/copy';
+import { clearSavedCache } from '@/lib/persist-cache';
 
-/** Signing out is a form post (the route clears both cookies and redirects). */
+/** Signing out is a form post (the route clears both cookies and redirects); it first clears the browser's saved data. */
 export function signOut(): void {
+  // Nothing of this person stays behind in the tab (the saved copy of their lists).
+  clearSavedCache();
   const form = document.createElement('form');
   form.method = 'post';
   form.action = '/auth/sign-out';

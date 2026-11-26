@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Bot, Briefcase, ClipboardCheck, Maximize2, MoreHorizontal, Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
-import { AssistantAvatar, EmptyState, SampleBadge, SectionCard, SerifTitle } from '../page';
+import { AssistantAvatar, EmptyState, SampleBadge, SectionCard, PageTitle } from '../page';
 
 const meta = { title: 'Page/Headline, cards, marks' } satisfies Meta;
 export default meta;
@@ -11,7 +11,7 @@ export const Headline: Story = {
   render: () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center">
       <p className="text-body text-muted-foreground">Hello, Maya</p>
-      <SerifTitle>How can I help you today?</SerifTitle>
+      <PageTitle>How can I help you today?</PageTitle>
     </div>
   ),
 };
@@ -36,7 +36,7 @@ export const Card: Story = {
           </>
         }
       >
-        <p className="text-sm text-muted-foreground">Card content.</p>
+        <p className="text-small text-muted-foreground">Card content.</p>
       </SectionCard>
     </div>
   ),

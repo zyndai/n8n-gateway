@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
-import '@fontsource/instrument-serif/400.css';
+import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import { copy } from '@/lib/copy';

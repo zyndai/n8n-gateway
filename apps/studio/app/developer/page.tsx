@@ -26,17 +26,17 @@ export default async function DeveloperPage() {
     <OnboardingFrame wide>
       <div className="space-y-6 rounded-card border border-border bg-card p-8 shadow-hairline">
         <div className="flex items-center gap-3">
-          <h1 className="text-doc-title">{c.title}</h1>
+          <h1 className="text-heading">{c.title}</h1>
           <Badge variant="sample">
             <FlaskConical aria-hidden />
             {c.badge}
           </Badge>
         </div>
-        <p className="text-sm leading-6 text-muted-foreground">{c.body}</p>
+        <p className="text-body text-muted-foreground">{c.body}</p>
         <ul className="grid gap-3 sm:grid-cols-3">
           {c.examples.map((e) => (
             <li key={e.title} className="rounded-lg border border-dashed border-border p-4 opacity-80">
-              <p className="text-sm font-semibold">{e.title}</p>
+              <p className="text-body font-semibold">{e.title}</p>
               <p className="mt-1 text-small text-muted-foreground">{e.body}</p>
             </li>
           ))}

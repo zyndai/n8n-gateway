@@ -1,47 +1,47 @@
-import { AppShell } from '@/components/ds';
-import { AppSidebar } from '@/components/app-sidebar';
-import { ToolbarEnd, ToolbarStart } from '@/components/app-toolbar';
-import { PassportProvider } from '@/components/passport-provider';
+import { AppFrame } from '@/components/app-frame';
+import { AppQueryProvider } from '@/components/query-provider';
 import { copy } from '@/lib/copy';
-import { listAgents } from '@/lib/data';
+import { readAssistants } from '@/lib/assistants';
+import { readBalances } from '@/lib/data';
 import { isPreview } from '@/lib/env';
+import { appMode } from '@/lib/mode';
 import { requireGuidedSession } from '@/lib/session';
-import { readinessOf } from '@/lib/status';
 import { getStore } from '@/lib/store/server';
 
-/** The guided app: only an account that chose Guided and finished setup gets in (the others are routed by their stage). */
+/**
+ * The guided app: only an account that chose Guided and finished setup gets in (the others are routed by their stage).
+ *
+ * What it reads here, the assistants, the inbox and the last passport checks, fills the browser's data cache on a full page
+ * load (components/query-provider.tsx). Every page then reads from that cache, which refreshes itself in the background,
+ * so a page does not wait for the server to show what the browser already has. The assistant list is answered from an old
+ * copy while it is read again (lib/swr.ts), so this is quick except for the very first read after the server starts.
+ */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireGuidedSession();
   const store = getStore();
   const preview = isPreview();
-  // The list is cached for a few seconds per person: moving between pages does not read it again.
-  const agents = await listAgents(session).catch(() => []);
-  const purposes = store.assistants.listFor(session.uid);
-  const promo = agents.find((a) => a.hasWorkflow && a.status === 'draft') ?? null;
+  // `null` = could not be read: the browser keeps what it already has, and the pages say so if it has nothing.
+  const assistants = await readAssistants(session).catch(() => null);
 
   return (
-    <PassportProvider
-      owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did }}
-      initial={store.identity.overview(session.uid)}
-      assistants={agents.map((a) => ({ id: a.id, name: a.name, published: a.entityId !== null, purpose: purposes[a.id] ?? null }))}
-      preview={preview}
+    <AppQueryProvider
+      account={session.uid}
+      mode={appMode()}
+      seed={{
+        assistants,
+        inbox: store.inbox.list(session.uid, 'all', 200),
+        identity: store.identity.overview(session.uid),
+        // Balances come from the chain, so they are never read here; preview has sample ones and no route to read them from.
+        balances: preview ? await readBalances(session) : null,
+      }}
     >
-      <AppShell
-        toolbarStart={<ToolbarStart />}
-        toolbarEnd={<ToolbarEnd needsReview={store.inbox.countOpen(session.uid)} handle={session.handle} preview={preview} />}
-        banner={preview ? <div className="bg-track py-1 text-center text-xs text-foreground">{copy.preview.banner}</div> : null}
-        sidebar={
-          <AppSidebar
-            viewer={{ name: session.name || session.handle, handle: session.handle }}
-            assistants={agents.map((a) => ({ id: a.id, name: a.name, readiness: readinessOf(a).readiness }))}
-            needsReview={store.inbox.countOpen(session.uid)}
-            promo={promo ? { id: promo.id, name: promo.name } : null}
-            preview={preview}
-          />
-        }
+      <AppFrame
+        owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did }}
+        preview={preview}
+        banner={preview ? <div className="bg-track py-1 text-center text-small text-foreground">{copy.preview.banner}</div> : null}
       >
         {children}
-      </AppShell>
-    </PassportProvider>
+      </AppFrame>
+    </AppQueryProvider>
   );
 }

@@ -99,7 +99,7 @@ function Group<Row>({
       </button>
       {open && group.rows.length > 0 ? (
         <div id={panelId} className="overflow-x-auto">
-          <table className="w-full table-fixed border-collapse text-small">
+          <table className="w-full table-fixed border-collapse text-small tabular-nums">
             <thead>
               <tr className="text-left text-muted-foreground">
                 {columns.map((c) => (
@@ -174,10 +174,10 @@ export function ListRow({
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.9375rem] font-medium">{title}</span>
-        {subtitle ? <span className="mt-0.5 block truncate text-small text-muted-foreground">{subtitle}</span> : null}
+        <span className="block truncate text-body font-medium">{title}</span>
+        {subtitle ? <span className="mt-0.5 block truncate text-small text-muted-foreground tabular-nums">{subtitle}</span> : null}
       </span>
-      {meta ? <span className={cn('shrink-0 text-sm font-semibold tabular-nums', metaTone[tone])}>{meta}</span> : null}
+      {meta ? <span className={cn('shrink-0 text-small font-semibold tabular-nums', metaTone[tone])}>{meta}</span> : null}
     </>
   );
   const cls = 'flex items-center gap-4 py-3.5';
@@ -227,10 +227,10 @@ export function AssistantTile({
         <Bot className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <Link href={href} className="block truncate text-[0.9375rem] font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
+        <Link href={href} className="block truncate text-body font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {name}
         </Link>
-        <span className="mt-0.5 line-clamp-2 text-small text-muted-foreground">{subtitle}</span>
+        <span className="mt-0.5 line-clamp-2 text-small text-muted-foreground tabular-nums">{subtitle}</span>
       </span>
       {onPassport ? (
         <button
@@ -254,7 +254,7 @@ export function CreateTile({ href, label }: { href: string; label: string }) {
       <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-foreground/25 text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground" aria-hidden>
         <Plus className="size-5" />
       </span>
-      <span className="text-[0.9375rem] font-semibold">{label}</span>
+      <span className="text-body font-semibold">{label}</span>
     </Link>
   );
 }

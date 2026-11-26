@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { useMemo, useSyncExternalStore } from 'react';
 import { ArrowRight, Check } from '@/components/icons';
-import { SerifTitle, markerBg, markerFor } from '@/components/ds';
+import { PageTitle, markerBg, markerFor } from '@/components/ds';
 import { HomeComposer } from '@/components/home-composer';
 import { usePassports } from '@/components/passport-provider';
 import { copy } from '@/lib/copy';
@@ -29,7 +29,7 @@ export function HomeChat({ name, assistants, reviewCount, hasAssistants, reviewe
     <div className="mx-auto flex w-full max-w-[var(--chat-column)] flex-col gap-8 pt-[clamp(1.5rem,7vh,4.5rem)] pb-10">
       <div className="reveal-soft flex flex-col items-center gap-2 text-center" style={{ '--i': 0 } as React.CSSProperties}>
         <p className="text-body text-muted-foreground">{copy.home.greeting(name)}</p>
-        <SerifTitle>{copy.home.hero}</SerifTitle>
+        <PageTitle>{copy.home.hero}</PageTitle>
       </div>
       <div className="reveal-soft" style={{ '--i': 1 } as React.CSSProperties}>
         <HomeComposer assistants={assistants} />
@@ -87,7 +87,7 @@ function ShortcutCard({ href, onClick, mark, title, body, action, done }: { href
       <span className="flex flex-1 items-start gap-3 bg-surface p-4">
         <Mark kind={mark} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 text-[0.9375rem] font-semibold">
+          <span className="flex items-center gap-2 text-body font-semibold">
             {title}
             {done ? (
               <span className="inline-flex size-4 items-center justify-center rounded-full bg-mint-soft text-mint-ink">
@@ -168,7 +168,7 @@ function RecentConversations({ assistants }: { assistants: MentionSource[] }) {
   const r = copy.home.recent;
   return (
     <section aria-labelledby="recent-title">
-      <h2 id="recent-title" className="mb-3 text-[0.8125rem] font-medium text-muted-foreground">
+      <h2 id="recent-title" className="mb-3 text-small font-medium text-muted-foreground">
         {r.title}
       </h2>
       {list === undefined ? (
@@ -186,7 +186,7 @@ function RecentConversations({ assistants }: { assistants: MentionSource[] }) {
                 className="group relative flex items-center gap-4 rounded-lg py-2.5 pr-3 pl-6 outline-none transition-colors hover:bg-track focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className={cn('absolute top-1/2 left-0 size-[11px] -translate-y-1/2 rounded-full ring-4 ring-background transition-shadow group-hover:ring-track', markerBg[markerFor(c.id)])} />
-                <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{c.question}</span>
+                <span className="min-w-0 flex-1 truncate text-body">{c.question}</span>
                 <span className="shrink-0 text-small text-muted-foreground">{c.at ? `${c.assistant} · ${friendlyWhen(c.at)}` : c.assistant}</span>
               </Link>
             </li>

@@ -81,16 +81,16 @@ export const Badges: Story = {
 export const Inputs: Story = {
   render: () => (
     <div className="flex max-w-md flex-col gap-4">
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <label className="flex flex-col gap-1.5 text-small font-medium">
         What should we call you?
         <Input defaultValue="Maya Rao" />
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <label className="flex flex-col gap-1.5 text-small font-medium">
         Invalid
         <Input aria-invalid defaultValue="" placeholder="Type your name" />
         <span className="text-small text-destructive">Please type a name.</span>
       </label>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <label className="flex flex-col gap-1.5 text-small font-medium">
         Description
         <Textarea defaultValue="Checks a client's flight and drafts an update for me to approve." />
       </label>

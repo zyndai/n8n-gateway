@@ -5,6 +5,7 @@ import { toBalanceView, unavailableBalanceView } from './balances';
 import type { BalanceView } from './contracts';
 import { createGatewayClient, type ListingView, type WalletView } from './gateway/client';
 import { sumUsd } from './format';
+import { SwrCache } from './swr';
 import { SAMPLE_ACTIVITY, SAMPLE_AGENTS, SAMPLE_CHAT } from './sample';
 import type { StudioSession } from './session-cookie';
 import { STUDIO_TAG, agentStatus } from './status';
@@ -36,31 +37,25 @@ export function toAgent(l: ListingView, wallet?: WalletView, earnings?: Map<stri
 export const isStudioListing = (l: ListingView) => l.tags.includes(STUDIO_TAG);
 
 /**
- * The agent list is read from the Gateway, the wallet and the analytics: three network calls, and every page (list,
- * detail, its metadata) needs it. Keep the answer for a few seconds per person, so moving between pages does not
- * read it all again. Anything that changes an agent calls `forgetAgents`, so the person never waits to see their own change.
+ * The agent list is read from the Gateway, the wallet and the analytics: three network calls, and every page needs it.
+ * It is kept for 15 seconds per person; after that the old copy is still answered at once (for up to 10 minutes) while
+ * one quiet re-read replaces it, so a refresh does not wait for the slow chain and analytics reads. Anything that
+ * changes an agent calls `forgetAgents`, so the person never waits to see their own change.
  */
 const AGENTS_TTL_MS = 15_000;
-const remembered = new Map<string, { at: number; agents: Promise<Agent[]> }>();
+const AGENTS_STALE_MAX_MS = 10 * 60_000;
+const remembered = new SwrCache<Agent[]>({ ttlMs: AGENTS_TTL_MS, staleMaxMs: AGENTS_STALE_MAX_MS });
 
 /** Drops what is remembered for a person: call it after anything that changes their agents. */
 export function forgetAgents(did: string): void {
-  remembered.delete(did);
+  remembered.forget(did);
   balancesSeen.delete(did);
 }
 
 /** The person's agents: Gateway listings tagged `zynd-studio`, with their credit from the wallet read. */
 export const listAgents = cache(async (s: StudioSession): Promise<Agent[]> => {
   if (isPreview()) return SAMPLE_AGENTS;
-  const hit = remembered.get(s.did);
-  if (hit && Date.now() - hit.at < AGENTS_TTL_MS) return hit.agents;
-  const agents = readAgents(s);
-  remembered.set(s.did, { at: Date.now(), agents });
-  // A failed read is not kept: the next page tries again.
-  agents.catch(() => {
-    if (remembered.get(s.did)?.agents === agents) remembered.delete(s.did);
-  });
-  return agents;
+  return remembered.get(s.did, () => readAgents(s));
 });
 
 async function readAgents(s: StudioSession): Promise<Agent[]> {

@@ -38,12 +38,12 @@ export function ReceiptDetails({ receipt: r, assistantName, className }: { recei
   ];
   return (
     <div className={cn('space-y-3', className)}>
-      <p className={cn('flex items-center gap-2 text-sm font-medium', t.cls)}>
+      <p className={cn('flex items-center gap-2 text-body font-medium', t.cls)}>
         <Icon className="size-4" aria-hidden />
         {t.label}
       </p>
-      <p className="text-sm text-muted-foreground">{r.freshness === 'unverified' ? c.unverifiedLine : r.freshness === 'stale' ? c.staleLine : c.verifiedLine}</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <p className="text-small text-muted-foreground">{r.freshness === 'unverified' ? c.unverifiedLine : r.freshness === 'stale' ? c.staleLine : c.verifiedLine}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-small tabular-nums">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>

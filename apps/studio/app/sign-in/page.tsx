@@ -40,16 +40,16 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <Card className="shadow-none">
           <CardContent className="space-y-6 px-8 py-4">
             <div className="space-y-2 text-center">
-              <h1 className="text-xl font-semibold tracking-tight">{copy.signIn.title}</h1>
-              <p className="text-sm leading-6 text-muted-foreground">{copy.signIn.body}</p>
+              <h1 className="text-heading">{copy.signIn.title}</h1>
+              <p className="text-body text-muted-foreground">{copy.signIn.body}</p>
             </div>
             {error ? (
-              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-sm text-destructive">
+              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-small text-destructive">
                 {messages[error] ?? copy.errors.generic}
               </p>
             ) : null}
             <SignInCard preview={preview} supabase={supabase} />
-            <p className="text-center text-xs leading-5 text-muted-foreground">{preview ? copy.signIn.previewHint : copy.signIn.fine}</p>
+            <p className="text-center text-small leading-5 text-muted-foreground">{preview ? copy.signIn.previewHint : copy.signIn.fine}</p>
           </CardContent>
         </Card>
       </div>

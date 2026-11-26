@@ -24,7 +24,7 @@ function TooltipContent({ className, sideOffset = 6, children, ...props }: React
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-w-xs rounded-md bg-foreground px-2.5 py-1.5 text-xs text-white animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+          "z-50 max-w-xs rounded-md bg-foreground px-2.5 py-1.5 text-small text-white animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className
         )}
         {...props}

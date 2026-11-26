@@ -18,11 +18,11 @@ export default async function SettingsPage() {
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-small text-muted-foreground">{copy.name.label}</dt>
-            <dd className="text-sm font-medium">{session.name || session.handle}</dd>
+            <dd className="text-body font-medium">{session.name || session.handle}</dd>
           </div>
           <div>
             <dt className="text-small text-muted-foreground">{copy.settingsPage.username}</dt>
-            <dd className="text-sm font-medium">@{session.handle}</dd>
+            <dd className="text-body font-medium">@{session.handle}</dd>
           </div>
         </dl>
         <p className="mt-4 text-small text-muted-foreground">{copy.settingsPage.usernameNote}</p>

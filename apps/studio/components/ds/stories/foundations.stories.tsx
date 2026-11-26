@@ -32,8 +32,8 @@ export const Colours: Story = {
         <div key={name} className="overflow-hidden rounded-card border border-border bg-surface">
           <div className="h-16 border-b border-border" style={{ background: value }} />
           <div className="p-3">
-            <p className="text-sm font-semibold">{name}</p>
-            <p className="font-mono text-xs text-muted-foreground">{value}</p>
+            <p className="text-small font-semibold">{name}</p>
+            <p className="font-mono text-small text-muted-foreground">{value}</p>
             <p className="mt-1 text-small text-muted-foreground">{use}</p>
           </div>
         </div>
@@ -45,15 +45,15 @@ export const Colours: Story = {
 export const Typography: Story = {
   render: () => (
     <div className="flex flex-col gap-5">
-      <p className="text-display">Hello, Maya</p>
-      <p className="font-serif text-[3rem] leading-tight">How can I help you today?</p>
-      <p className="text-chat-user">Is BA 117 on 7 July on time?</p>
-      <p className="text-doc-title">Agenda: Project Kickoff</p>
-      <p className="text-title">Needs your review</p>
-      <p className="text-chat-assistant">BA 117 is delayed by about 45 minutes and now leaves at 15:25.</p>
-      <p className="text-body">Body text, 15/22. The default for paragraphs and controls.</p>
-      <p className="text-small text-muted-foreground">Small, 13/18. Subtitles, table cells, meta.</p>
-      <p className="text-micro uppercase">Needs you</p>
+      <p className="text-display">text-display · How can I help you today?</p>
+      <p className="text-heading">text-heading · Agenda: Project Kickoff</p>
+      <p className="text-title">text-title · Needs your review</p>
+      <p className="text-lead">text-lead · Is BA 117 on 7 July on time?</p>
+      <p className="text-body">text-body, 16/24 · BA 117 is delayed by about 45 minutes and now leaves at 15:25. The default for paragraphs, tables, the sidebar and controls.</p>
+      <p className="text-small text-muted-foreground">text-small, 14/20 · Secondary text and metadata.</p>
+      <p className="text-caption uppercase">text-caption, 12/16 · Needs you</p>
+      <p className="font-mono text-small">font-mono · 0x9f2c…41ab · did:zynd:abc123</p>
+      <p className="text-body tabular-nums">tabular-nums · 1,111.11 / 8,888.88</p>
     </div>
   ),
 };

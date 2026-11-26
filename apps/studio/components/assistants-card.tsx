@@ -13,6 +13,8 @@ export interface AssistantRow {
   readiness: Readiness;
   reason?: string;
   balance: BalanceAmount | undefined;
+  /** The balance has not been read yet (it comes from the chain, after the page shows). */
+  balanceLoading?: boolean;
 }
 
 /** "Your assistants": a tile each (opens the chat), with its own balance and a shortcut to its passport. */
@@ -24,7 +26,7 @@ export function AssistantsCard({ assistants }: { assistants: AssistantRow[] }) {
       <div className="flex flex-col gap-1">
         <CreateTile href="/agents/new" label={t.create} />
         {assistants.map((a) => {
-          const bal = a.balance?.state === 'ok' ? formatUsd(a.balance.usd) : a.balance?.state === 'unavailable' ? copy.ds.balance.unavailable : copy.ds.balance.none;
+          const bal = a.balanceLoading && !a.balance ? copy.ds.balance.loading : a.balance?.state === 'ok' ? formatUsd(a.balance.usd) : a.balance?.state === 'unavailable' ? copy.ds.balance.unavailable : copy.ds.balance.none;
           const subtitle = a.readiness === 'ready' ? t.ready(bal) : a.readiness === 'paused' ? t.paused(a.reason ?? '') : t.unfinished;
           return (
             <AssistantTile
@@ -54,7 +56,7 @@ function StarterExample() {
       className="mt-1 flex flex-col gap-1 rounded-lg border border-dashed border-border p-4 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-2">
-        <span className="text-[0.9375rem] font-semibold">{s.title}</span>
+        <span className="text-body font-semibold">{s.title}</span>
         <SampleBadge label={s.badge} />
       </span>
       <span className="text-small text-muted-foreground">{s.body}</span>

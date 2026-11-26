@@ -73,7 +73,7 @@ export function SegmentedControl<V extends string | number>({
               }
             }}
             className={cn(
-              'relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3.5 text-[0.8125rem] font-medium whitespace-nowrap outline-none transition-colors duration-[140ms] focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none [&_svg]:size-3.5',
+              'relative z-10 inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3.5 text-small font-medium whitespace-nowrap outline-none transition-colors duration-[140ms] focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none [&_svg]:size-3.5',
               selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >

@@ -94,6 +94,7 @@
   /* Layout */
   --sidebar-width: 270px;
   --chat-column: 780px;
+  --history-width: 288px;
   --toolbar-height: 64px;
 
   /* Motion */
@@ -102,8 +103,7 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -176,37 +176,33 @@
   --shadow-composer: var(--shadow-composer);
   --shadow-raised: var(--shadow-raised);
 
-  /* Type scale (DESIGN_SYSTEM §2.3) */
-  --text-display: 2.5rem;
-  --text-display--line-height: 3rem;
+  /* Type scale (docs/STUDIO_UX_PLAN.md, step 1). One family (Inter), a 16px base, seven named sizes and the weights
+   * 400 / 500 / 600. The Tailwind defaults (text-sm, text-xs, text-xl ...) are switched off so a stray one cannot
+   * creep back in: `test/type-guard.test.ts` also fails on them. */
+  --text-*: initial;
+  --text-display: 2.25rem;
+  --text-display--line-height: 2.75rem;
   --text-display--letter-spacing: -0.02em;
-  --text-display--font-weight: 700;
-  --text-hero: 2.25rem;
-  --text-hero--line-height: 2.75rem;
-  --text-hero--letter-spacing: -0.02em;
-  --text-hero--font-weight: 600;
-  --text-chat-user: 1.6875rem;
-  --text-chat-user--line-height: 2.375rem;
-  --text-chat-user--letter-spacing: -0.015em;
-  --text-chat-user--font-weight: 500;
-  --text-doc-title: 1.5rem;
-  --text-doc-title--line-height: 2rem;
-  --text-doc-title--letter-spacing: -0.015em;
-  --text-doc-title--font-weight: 600;
+  --text-display--font-weight: 600;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 2rem;
+  --text-heading--letter-spacing: -0.015em;
+  --text-heading--font-weight: 600;
   --text-title: 1.125rem;
   --text-title--line-height: 1.625rem;
   --text-title--letter-spacing: -0.01em;
   --text-title--font-weight: 600;
-  --text-chat-assistant: 1.125rem;
-  --text-chat-assistant--line-height: 1.75rem;
-  --text-body: 0.9375rem;
-  --text-body--line-height: 1.375rem;
-  --text-small: 0.8125rem;
-  --text-small--line-height: 1.125rem;
-  --text-micro: 0.6875rem;
-  --text-micro--line-height: 0.875rem;
-  --text-micro--letter-spacing: 0.04em;
-  --text-micro--font-weight: 600;
+  --text-lead: 1.25rem;
+  --text-lead--line-height: 1.75rem;
+  --text-lead--letter-spacing: -0.01em;
+  --text-lead--font-weight: 500;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--font-weight: 500;
 
   --ease-out-soft: var(--ease-out-soft);
   --animate-caret: studio-caret 1s steps(1) infinite;
@@ -220,7 +216,7 @@
     color-scheme: light;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-body text-foreground antialiased;
     font-feature-settings: 'cv11', 'ss01';
     letter-spacing: -0.01em;
   }
@@ -343,6 +339,35 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-caret {
     animation: none;
+  }
+}
+
+/* Loading placeholders (docs/STUDIO_UX_PLAN.md, step 3b): the --track grey with a soft shimmer. The shimmer is a plain
+ * highlight that stops, leaving the grey block, when reduced motion is turned on. */
+@keyframes studio-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--track);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
+    animation: studio-shimmer 1.6s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
   }
 }
 

@@ -8,8 +8,8 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
   poweredByHeader: false,
   // Pages are rendered on the server on every request. Keep a visited page in the browser for 30 seconds, so going
-  // back to the list, or forward to an agent just opened, shows at once. Anything that changes an agent calls
-  // `router.refresh()`, which drops this cache.
+  // back to the list, or forward to an agent just opened, shows at once. Actions update the browser's data
+  // cache (lib/queries.ts) instead of rebuilding the page.
   experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [

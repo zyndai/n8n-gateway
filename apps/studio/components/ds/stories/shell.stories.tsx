@@ -11,7 +11,7 @@ type Story = StoryObj<typeof meta>;
 function StudioSidebar({ passport = 'verified' as const, promo = true }) {
   return (
     <Sidebar
-      top={<span className="text-[15px] font-semibold tracking-tight">Zynd Studio</span>}
+      top={<span className="text-body font-semibold tracking-tight">Zynd Studio</span>}
       bottom={
         <>
           {promo ? <PromoCard title="Share Flight Watch with other businesses on Zynd" action={{ label: 'Preview listing', href: '#preview' }} /> : null}

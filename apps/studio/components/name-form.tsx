@@ -1,7 +1,6 @@
 'use client';
 
 import { Check, Loader2 } from '@/components/icons';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +17,6 @@ type Phase = 'form' | 'working' | 'done';
  * (`claiming`) or whose workspace is missing (`claimed`) resumes by itself.
  */
 export function NameForm({ initialName, handle: claimedHandle, stage, preview }: { initialName: string; handle: string | null; stage: AccountProfile['stage']; preview: boolean }) {
-  const router = useRouter();
   const c = copy.name;
   const [name, setName] = useState(initialName);
   const [phase, setPhase] = useState<Phase>('form');
@@ -83,15 +81,15 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
           <Check className="size-6" strokeWidth={3} />
         </span>
         <div className="space-y-1">
-          <h1 className="text-doc-title">{c.claimedTitle}</h1>
-          <p className="text-[1.0625rem] font-medium">{c.claimedAs(name.trim() || handle, handle)}</p>
+          <h1 className="text-heading">{c.claimedTitle}</h1>
+          <p className="text-title font-medium">{c.claimedAs(name.trim() || handle, handle)}</p>
         </div>
         <Button
           variant="default"
           size="lg"
           onClick={() => {
-            router.replace('/home');
-            router.refresh();
+            // A full load: the app starts fresh, with the new account's data.
+            window.location.replace('/home');
           }}
         >
           {c.open}
@@ -103,10 +101,10 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
   if (phase === 'working') {
     return (
       <div className="space-y-6 rounded-card border border-border bg-card p-8 shadow-hairline" role="status" aria-live="polite">
-        <h1 className="text-doc-title">{finishing && handle ? c.finishing(handle) : c.title}</h1>
+        <h1 className="text-heading">{finishing && handle ? c.finishing(handle) : c.title}</h1>
         <ol className="space-y-3">
           {c.steps.map((label, i) => (
-            <li key={label} className={cn('flex items-center gap-3 text-sm', i > step && 'text-muted-foreground')}>
+            <li key={label} className={cn('flex items-center gap-3 text-body', i > step && 'text-muted-foreground')}>
               <span className={cn('inline-flex size-6 items-center justify-center rounded-full border', i < step ? 'border-mint bg-mint text-white' : i === step ? 'border-primary text-primary' : 'border-border')} aria-hidden>
                 {i < step ? <Check className="size-3.5" strokeWidth={3} /> : i === step ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
               </span>
@@ -127,11 +125,11 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
       }}
     >
       <div className="space-y-2">
-        <h1 className="text-doc-title">{c.title}</h1>
-        <p className="text-sm text-muted-foreground">{c.body}</p>
+        <h1 className="text-heading">{c.title}</h1>
+        <p className="text-body text-muted-foreground">{c.body}</p>
       </div>
       {finishing && handle ? (
-        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-small text-foreground">
           {c.finishing(handle)}
         </p>
       ) : (
@@ -144,7 +142,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
         </div>
       )}
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-small text-destructive">
           {error}
         </p>
       ) : null}

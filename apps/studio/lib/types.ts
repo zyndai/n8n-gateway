@@ -1,4 +1,4 @@
-import type { SourceReceipt } from './contracts';
+import type { AssistantPurpose, SourceReceipt } from './contracts';
 import type { SavedCall } from './network';
 
 export type AgentStatus = 'draft' | 'live' | 'paused';
@@ -29,6 +29,11 @@ export interface Agent {
   /** Its network ID once it has been published; null while it is a private draft (it has only its own id). */
   entityId: string | null;
   createdAt: string;
+}
+
+/** An agent as the browser keeps it: the agent plus what it is for (what the person said when they made it). */
+export interface AssistantItem extends Agent {
+  purpose: AssistantPurpose | null;
 }
 
 export interface ChatTurn {

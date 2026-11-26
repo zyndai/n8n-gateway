@@ -4,8 +4,10 @@
 // asks and pays. The chat page reports each step of a run here as it learns of it (P8: it sits behind "Show the network").
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NetworkGraph, type GraphHandle } from '@/components/network-graph';
-import { buildGraph, fromMicros, nodeIdOf, toMicros, type CallState, type NetCall, type SavedCall, type ToolView } from '@/lib/network';
+import { buildGraph, fromMicros, nodeIdOf, toMicros, type CallState, type NetCall, type SavedCall } from '@/lib/network';
+import { fetchNetwork, keys, useNetworkStart, useQueryClient } from '@/lib/queries';
 import { SAMPLE_NET_TOOLS } from '@/lib/sample';
+import type { ToolView } from '@/lib/network';
 import type { BuilderMode, ChatTurn } from '@/lib/types';
 
 /** What the chat tells the picture as a run goes on. */
@@ -35,34 +37,49 @@ const LINGER_MS = 3000;
 /** When to ask again what the agent has left after a run: the payment takes a moment to show. */
 const SETTLE_AT_MS = [1500, 5000, 11000];
 
-export interface NetworkStart {
-  creditUsd: string | null;
-  tools: ToolView[];
-}
-
 const NO_TOOLS: ToolView[] = [];
 
 const paidSoFar = (calls: readonly NetCall[]) => calls.reduce((sum, c) => (c.kind !== 'search' && c.state === 'done' ? sum + toMicros(c.paidUsd) : sum), 0);
 
-export function NetworkController(props: { agentId: string; agentName: string; mode: BuilderMode; built: boolean; creditUsd: string | null; network: NetworkStart | null; children: React.ReactNode }) {
+/** What the credit reads while a run is on, or after it until the chain shows the payments (see `pinned`). */
+interface Pinned {
+  value: string | null;
+  at: number;
+  /** A run is going: the credit is held at what it was when the run started, whatever a refresh says. */
+  live: boolean;
+}
+
+export function NetworkController(props: { agentId: string; agentName: string; mode: BuilderMode; built: boolean; creditUsd: string | null; children: React.ReactNode }) {
   const { agentId, agentName, mode, built } = props;
+  const client = useQueryClient();
   const demo = mode === 'preview';
   const show = demo || (mode === 'live' && built);
-  const tools = demo ? SAMPLE_NET_TOOLS : (props.network?.tools ?? NO_TOOLS);
 
   const graph = useRef<GraphHandle>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [live, setLive] = useState<NetCall[]>([]);
   const [running, setRunning] = useState(false);
   const [linger, setLinger] = useState<SavedCall[] | null>(null);
-  const [credit, setCredit] = useState<string | null>(props.network?.creditUsd ?? props.creditUsd);
-  const [peak, setPeak] = useState<number>(Number(props.network?.creditUsd ?? props.creditUsd ?? 0) || 0);
+  const [pinned, setPinned] = useState<Pinned | null>(null);
+  const [peakSeen, setPeakSeen] = useState(0);
   const [spent, setSpent] = useState(0);
+
+  // What the picture starts from (the credit and the tools) is read after the page shows, never before: it needs the chain
+  // and n8n, which take seconds. While a run is going it is read again every 5 seconds.
+  const start = useNetworkStart(agentId, { enabled: mode === 'live' && built, running });
+  const tools = demo ? SAMPLE_NET_TOOLS : (start.data?.tools ?? NO_TOOLS);
+  // The credit: held while a run goes (a refresh mid-run already has some payments in it), then taken from the newest read.
+  const readCredit = start.data ? start.data.creditUsd : props.creditUsd;
+  const credit = pinned && (pinned.live || start.dataUpdatedAt <= pinned.at) ? pinned.value : readCredit;
+  const creditRef = useRef(credit);
+  useEffect(() => {
+    creditRef.current = credit;
+  });
 
   const seen = useRef(new Map<string, CallState>());
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const lingerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const base = useRef({ credit: Number(props.network?.creditUsd ?? props.creditUsd ?? 0) || 0, spent: 0 });
+  const base = useRef({ credit: 0, spent: 0 });
   const alive = useRef(true);
 
   useEffect(() => {
@@ -109,7 +126,7 @@ export function NetworkController(props: { agentId: string; agentName: string; m
       after(LINGER_MS, () => {
         const left = Math.max(0, base.current.credit - base.current.spent / 1_000_000);
         base.current = { credit: left, spent: 0 };
-        setCredit(left.toFixed(6));
+        setPinned({ value: left.toFixed(6), at: Date.now(), live: false });
         setSpent(0);
       });
       return;
@@ -119,8 +136,8 @@ export function NetworkController(props: { agentId: string; agentName: string; m
         const last = i === SETTLE_AT_MS.length - 1;
         let read: string | null = null;
         try {
-          const res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/network`, { cache: 'no-store' });
-          if (res.ok) read = ((await res.json()) as { creditUsd?: string | null }).creditUsd ?? null;
+          // Reading through the cache keeps it current for the next time the page is opened.
+          read = (await client.fetchQuery({ queryKey: keys.network(agentId), queryFn: ({ signal }) => fetchNetwork(agentId, signal), staleTime: 0 })).creditUsd;
         } catch {
           /* try again at the next time, or estimate */
         }
@@ -128,12 +145,13 @@ export function NetworkController(props: { agentId: string; agentName: string; m
         const expected = base.current.credit - base.current.spent / 1_000_000;
         if (read !== null && Number(read) <= expected + 0.0005) {
           base.current = { credit: Number(read), spent: 0 };
-          setCredit(read);
-          setPeak((p) => Math.max(p, Number(read)));
+          setPinned(null);
+          setPeakSeen((p) => Math.max(p, Number(read)));
           setSpent(0);
         } else if (last) {
+          // The chain has not shown the payments yet: keep the estimate until a newer read comes in.
           base.current = { credit: Math.max(0, expected), spent: 0 };
-          setCredit(Math.max(0, expected).toFixed(6));
+          setPinned({ value: Math.max(0, expected).toFixed(6), at: Date.now(), live: false });
           setSpent(0);
         }
       });
@@ -144,7 +162,10 @@ export function NetworkController(props: { agentId: string; agentName: string; m
     if (e.type === 'start') {
       clearTimeout(lingerTimer.current);
       seen.current.clear();
-      base.current = { credit: Number(credit ?? 0) || 0, spent: 0 };
+      const now = creditRef.current;
+      base.current = { credit: Number(now ?? 0) || 0, spent: 0 };
+      setPinned({ value: now, at: Date.now(), live: true });
+      setPeakSeen((p) => Math.max(p, Number(now ?? 0) || 0));
       setLinger(null);
       setLive([]);
       setSpent(0);
@@ -166,6 +187,7 @@ export function NetworkController(props: { agentId: string; agentName: string; m
         setLinger(null);
       }, LINGER_MS);
       if (base.current.spent > 0) settle();
+      else setPinned(null); // nothing was paid: the credit is whatever the newest read says
     }
   }
 
@@ -174,7 +196,7 @@ export function NetworkController(props: { agentId: string; agentName: string; m
   const nodes = useMemo(() => buildGraph({ tools, history, live }), [tools, history, live]);
 
   const shown = credit === null ? null : fromMicros(Math.max(0, Math.round(Number(credit) * 1_000_000) - spent));
-  const ring = Math.max(peak, RING_FLOOR_USD).toFixed(6);
+  const ring = Math.max(peakSeen, Number(credit ?? 0) || 0, RING_FLOOR_USD).toFixed(6);
 
   const panel = show ? (
     <NetworkGraph ref={graph} agentName={agentName} creditUsd={shown} peakUsd={ring} nodes={nodes} live={live} running={running} className="flex h-[26rem] lg:h-[min(34rem,calc(100vh-14rem))]" />

@@ -26,19 +26,19 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                   {item.assistantName} · {friendlyWhen(item.createdAt)}
                 </span>
               </div>
-              <SheetTitle className="text-doc-title">{item.title}</SheetTitle>
+              <SheetTitle className="text-heading">{item.title}</SheetTitle>
               <SheetDescription id="review-description">{c.reasons[item.reason]}</SheetDescription>
             </SheetHeader>
             <div className="flex-1 space-y-6 overflow-y-auto px-6 pb-6">
               <section aria-labelledby="draft-h">
-                <h3 id="draft-h" className="mb-2 text-sm font-semibold">
+                <h3 id="draft-h" className="mb-2 text-body font-semibold">
                   {c.draft}
                 </h3>
-                <p className="rounded-lg bg-muted px-4 py-3 text-sm leading-6 whitespace-pre-wrap">{item.draft}</p>
+                <p className="rounded-lg bg-muted px-4 py-3 text-body whitespace-pre-wrap">{item.draft}</p>
               </section>
               {item.receipts.length > 0 ? (
                 <section aria-labelledby="source-h" className="space-y-3">
-                  <h3 id="source-h" className="text-sm font-semibold">
+                  <h3 id="source-h" className="text-body font-semibold">
                     {c.source}
                   </h3>
                   {item.receipts.map((r, i) => (
@@ -47,12 +47,12 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                 </section>
               ) : null}
               {item.state === 'approved' ? (
-                <p role="status" className="flex items-center gap-2 text-sm font-medium text-mint-ink">
+                <p role="status" className="flex items-center gap-2 text-small font-medium text-mint-ink">
                   <Check className="size-4" aria-hidden />
                   {c.approved}
                 </p>
               ) : null}
-              {item.kind === 'held' && item.state === 'open' ? <p className="text-sm text-muted-foreground">{c.heldNote}</p> : null}
+              {item.kind === 'held' && item.state === 'open' ? <p className="text-small text-muted-foreground">{c.heldNote}</p> : null}
             </div>
             {item.state === 'open' ? (
               <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-4">

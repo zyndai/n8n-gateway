@@ -2,15 +2,16 @@
 
 import { ClipboardCheck } from '@/components/icons';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { GroupedTable, RowMark, SectionCard, type TableColumn, type TableGroup } from '@/components/ds';
+import { RowsSkeleton } from '@/components/ds/skeletons';
 import { ReviewDrawer } from '@/components/review-drawer';
 import { useResolveInbox } from '@/components/use-inbox';
 import type { InboxItem } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
 import { friendlyWhen } from '@/lib/format';
+import { useInbox } from '@/lib/queries';
 
 /** Needs you / Held / Done, newest first inside each. A held answer is never "Needs you": it is held. */
 export function groupInbox(items: InboxItem[]): { needsYou: InboxItem[]; held: InboxItem[]; done: InboxItem[] } {
@@ -25,13 +26,13 @@ export function groupInbox(items: InboxItem[]): { needsYou: InboxItem[]; held: I
  * "Needs your review": the inbox as three collapsible groups, with the drawer for one item. Approving and
  * dismissing are saved on the server; nothing is sent to anyone.
  */
-export function ReviewCard({ initial, preview, limit, seeAll, id }: { initial: InboxItem[]; preview: boolean; limit?: number; seeAll?: boolean; id?: string }) {
-  const router = useRouter();
-  const [items, setItems] = useState(initial);
+export function ReviewCard({ limit, seeAll, id }: { limit?: number; seeAll?: boolean; id?: string }) {
+  const inbox = useInbox();
+  const items = inbox.data;
   const [open, setOpen] = useState<InboxItem | null>(null);
   const t = copy.home.review;
 
-  const groups = groupInbox(items);
+  const groups = groupInbox(items ?? []);
   const cut = (rows: InboxItem[]) => (limit ? rows.slice(0, limit) : rows);
   const table: TableGroup<InboxItem>[] = [
     { id: 'needs', label: t.groups.needsYou, tone: 'needs-you', rows: cut(groups.needsYou), defaultOpen: true },
@@ -54,22 +55,23 @@ export function ReviewCard({ initial, preview, limit, seeAll, id }: { initial: I
     { key: 'when', header: t.columns.when, className: 'w-[26%]', render: (r) => <span className="text-muted-foreground">{friendlyWhen(r.createdAt)}</span> },
   ];
 
-  const { resolve: save, busy } = useResolveInbox(preview);
+  // Approving moves the item to Done in the browser's cache at once: the table, the sidebar count and the bell follow.
+  const { resolve: save, busy } = useResolveInbox();
   async function resolve(item: InboxItem, to: 'approved' | 'dismissed') {
     const next = await save(item, to);
     if (!next) return;
-    setItems((prev) => prev.map((i) => (i.id === item.id ? next : i)));
     setOpen(next);
     if (to === 'approved') toast.success(copy.review.approved);
-    // The count in the sidebar and the rest of the page come from the server.
-    if (!preview) router.refresh();
   }
 
-  const empty = items.length === 0;
+  if (inbox.isError && items === undefined) throw inbox.error;
+  const empty = items?.length === 0;
   return (
     <SectionCard icon={ClipboardCheck} title={t.title} id={id}>
-      {empty ? (
-        <p className="py-2 text-sm text-muted-foreground">{t.empty}</p>
+      {items === undefined ? (
+        <RowsSkeleton rows={limit ? Math.min(limit, 4) : 5} />
+      ) : empty ? (
+        <p className="py-2 text-small text-muted-foreground">{t.empty}</p>
       ) : (
         <GroupedTable
           groups={table}

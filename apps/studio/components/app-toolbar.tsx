@@ -28,7 +28,7 @@ export function ToolbarEnd({ needsReview, handle, preview }: { needsReview: numb
         <Link href="/review" aria-label={copy.shell.reviewBell(needsReview)}>
           <Bell className="size-[18px]" aria-hidden />
           {needsReview > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] leading-4 font-semibold text-primary-foreground tabular-nums" aria-hidden>
+            <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption leading-4 font-semibold text-primary-foreground tabular-nums" aria-hidden>
               {needsReview}
             </span>
           ) : null}

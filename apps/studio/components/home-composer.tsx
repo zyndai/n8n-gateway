@@ -25,7 +25,10 @@ export function HomeComposer({ assistants }: { assistants: MentionSource[] }) {
         variant="home"
         options={options}
         target={target}
-        onTargetChange={setTarget}
+        onTargetChange={(o) => {
+          setTarget(o);
+          if (o) router.prefetch(`/chat/${encodeURIComponent(o.id)}`); // ready before Send is pressed
+        }}
         value={value}
         onValueChange={setValue}
         placeholder={copy.home.composerLabel}

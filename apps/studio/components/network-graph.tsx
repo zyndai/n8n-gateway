@@ -220,7 +220,7 @@ function Card({ node }: { node: GraphNode }) {
   return (
     <div
       className={cn(
-        'flex h-full w-full flex-col justify-center gap-0.5 rounded-lg border bg-white px-2.5 py-1.5 text-[12px] leading-tight shadow-sm transition-[border-color,background-color,box-shadow] duration-500',
+        'flex h-full w-full flex-col justify-center gap-0.5 rounded-lg border bg-white px-2.5 py-1.5 text-caption leading-tight shadow-sm transition-[border-color,background-color,box-shadow] duration-500',
         // every fill is solid, so a link never shows through a card
         state === 'calling' && 'border-violet bg-violet-soft shadow-[0_0_0_3px_rgba(96,72,237,0.16)]',
         state === 'failed' && 'border-rose-300 bg-rose-50',
@@ -234,7 +234,7 @@ function Card({ node }: { node: GraphNode }) {
         <span className="min-w-0 flex-1 truncate font-medium text-zinc-900">{node.label}</span>
         {state === 'calling' ? <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-violet" aria-hidden /> : null}
       </div>
-      <div className="flex items-center justify-between gap-2 text-[10.5px] text-zinc-500">
+      <div className="flex items-center justify-between gap-2 text-caption text-zinc-500">
         <span className="truncate">{node.priceUsd ? copy.network.perUse(formatUsd(node.priceUsd)) : KIND_LABEL[node.kind]}</span>
         {node.paidMicros > 0 ? <span className="shrink-0 font-medium text-amber-700 tabular-nums">{copy.network.paidTotal(formatUsd(fromMicros(node.paidMicros)))}</span> : null}
       </div>
@@ -244,7 +244,7 @@ function Card({ node }: { node: GraphNode }) {
 
 function Chip({ node }: { node: GraphNode }) {
   return (
-    <div className="flex h-full w-full items-center gap-1.5 rounded-full border border-dashed border-zinc-300 bg-white px-2.5 text-[10.5px] text-zinc-600">
+    <div className="flex h-full w-full items-center gap-1.5 rounded-full border border-dashed border-zinc-300 bg-white px-2.5 text-caption text-zinc-600">
       <span className="size-1.5 shrink-0 rounded-full bg-zinc-400" aria-hidden />
       <span className="min-w-0 flex-1 truncate">{node.label}</span>
       {node.priceUsd ? <span className="shrink-0 text-zinc-400 tabular-nums">{formatUsd(node.priceUsd)}</span> : null}
@@ -401,12 +401,12 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
 
   return (
     <section className={cn('studio-net relative isolate flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm', className)} aria-label={copy.network.title}>
-      <header className="relative z-10 flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-xs">
+      <header className="relative z-10 flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-small">
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn('size-2 shrink-0 rounded-full', running ? 'animate-pulse bg-violet' : 'bg-success')} aria-hidden />
           <span className="truncate font-medium text-foreground">{status}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-[11px] text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-3 text-caption text-muted-foreground">
           <span>
             {copy.network.agentsMet} <b className="font-medium text-foreground tabular-nums">{nodes.filter((n) => n.uses > 0).length}</b>
           </span>
@@ -542,7 +542,7 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
                   <div className="sn-float flex h-full items-center justify-center">
                     <span
                       className={cn(
-                        'max-w-full truncate rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums shadow-sm ring-1',
+                        'max-w-full truncate rounded-full px-2.5 py-0.5 text-caption font-semibold tabular-nums shadow-sm ring-1',
                         t.tone === 'paid' ? 'bg-amber-100 text-amber-800 ring-amber-300' : 'bg-rose-100 text-rose-800 ring-rose-300',
                       )}
                     >
@@ -555,10 +555,10 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
           })}
         </svg>
 
-        {nodes.length === 0 ? <p className="absolute inset-x-0 bottom-6 px-6 text-center text-xs text-muted-foreground">{copy.network.empty}</p> : null}
+        {nodes.length === 0 ? <p className="absolute inset-x-0 bottom-6 px-6 text-center text-small text-muted-foreground">{copy.network.empty}</p> : null}
       </div>
 
-      <footer className="relative z-10 min-h-9 border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
+      <footer className="relative z-10 min-h-9 border-t border-border px-4 py-2 text-caption text-muted-foreground">
         <p className="truncate" aria-hidden>
           {log.length ? log[log.length - 1] : copy.network.empty}
         </p>

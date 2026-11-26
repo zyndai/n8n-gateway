@@ -49,17 +49,17 @@ export function SignInCard({ preview, supabase }: { preview: boolean; supabase: 
           <Link href="/agents">{copy.signIn.google}</Link>
         </Button>
       ) : !supabase ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-center text-small text-destructive">
           {copy.signIn.errors.config}
         </p>
       ) : (
-        <Button size="lg" variant="outline" className="h-11 w-full border-border bg-background text-[15px] shadow-none" onClick={google} disabled={busy}>
+        <Button size="lg" variant="outline" className="h-11 w-full border-border bg-background text-body shadow-none" onClick={google} disabled={busy}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <GoogleMark />}
           {busy ? copy.signIn.working : copy.signIn.google}
         </Button>
       )}
       {failed ? (
-        <p role="alert" className="text-center text-sm text-destructive">
+        <p role="alert" className="text-center text-small text-destructive">
           {copy.signIn.errors.callback}
         </p>
       ) : null}

@@ -41,11 +41,11 @@ export function AssistantOverview({ agent, purpose, balance, handle, mode }: { a
             {rows.map(([k, v]) => (
               <div key={k}>
                 <dt className="text-small text-muted-foreground">{k}</dt>
-                <dd className="text-sm font-medium">{v}</dd>
+                <dd className="text-body font-medium">{v}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-4 text-sm text-muted-foreground">{agent.summary}</p>
+          <p className="mt-4 text-body text-muted-foreground">{agent.summary}</p>
           {agent.hasWorkflow ? (
             <Button asChild variant="default" className="mt-4">
               <Link href={`/chat/${encodeURIComponent(agent.id)}`}>{p.ask}</Link>
@@ -56,13 +56,13 @@ export function AssistantOverview({ agent, purpose, balance, handle, mode }: { a
       <div className="flex min-w-0 flex-col gap-6">
         <BalancePanel label={p.balance} amount={balance} />
         <SectionCard icon={Gauge} title={p.reliability.title}>
-          <p className="text-sm">{p.reliability.building}</p>
+          <p className="text-body">{p.reliability.building}</p>
           <div className="mt-4 rounded-lg bg-muted p-4">
             <p className="flex items-center gap-2 text-small font-medium text-muted-foreground">
               {p.reliability.sampleHeading}
               <SampleBadge />
             </p>
-            <p className="mt-1 text-sm font-medium">{p.reliability.sampleLine(SAMPLE_RELIABILITY.percent, SAMPLE_RELIABILITY.onTime, SAMPLE_RELIABILITY.total)}</p>
+            <p className="mt-1 text-body font-medium">{p.reliability.sampleLine(SAMPLE_RELIABILITY.percent, SAMPLE_RELIABILITY.onTime, SAMPLE_RELIABILITY.total)}</p>
             <p className="text-small text-muted-foreground">{p.reliability.held}</p>
             <p className="mt-2 text-small text-muted-foreground">{p.reliability.note}</p>
           </div>

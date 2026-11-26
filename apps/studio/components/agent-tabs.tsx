@@ -5,26 +5,22 @@ import { AssistantOverview } from '@/components/assistant-overview';
 import { Builder } from '@/components/builder';
 import { SettingsPanel } from '@/components/settings-panel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { AssistantPurpose, BalanceAmount } from '@/lib/contracts';
+import type { BalanceAmount } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
-import type { ActivityItem, Agent, BuilderMode } from '@/lib/types';
+import type { AssistantItem, BuilderMode } from '@/lib/types';
 
 export type AssistantTab = 'overview' | 'edit' | 'activity' | 'settings';
 
 /** The assistant's page: Overview, Make changes, Activity and Settings. Chatting is its own page (`/chat/<id>`). */
 export function AgentTabs({
   agent,
-  activity,
   mode,
-  purpose,
   balance,
   handle,
   tab,
 }: {
-  agent: Agent;
-  activity: ActivityItem[] | null;
+  agent: AssistantItem;
   mode: BuilderMode;
-  purpose: AssistantPurpose | null;
   balance: BalanceAmount | undefined;
   handle: string;
   tab: AssistantTab;
@@ -41,7 +37,7 @@ export function AgentTabs({
         <TabsTrigger value="settings">{t.settings}</TabsTrigger>
       </TabsList>
       <TabsContent value="overview">
-        <AssistantOverview agent={agent} purpose={purpose} balance={balance} handle={handle} mode={mode} />
+        <AssistantOverview agent={agent} purpose={agent.purpose} balance={balance} handle={handle} mode={mode} />
       </TabsContent>
       {canEdit ? (
         <TabsContent value="edit">
@@ -49,7 +45,7 @@ export function AgentTabs({
         </TabsContent>
       ) : null}
       <TabsContent value="activity">
-        <ActivityList items={activity} />
+        <ActivityList agentId={agent.id} />
       </TabsContent>
       <TabsContent value="settings">
         <SettingsPanel agent={agent} mode={mode} />

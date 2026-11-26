@@ -63,7 +63,7 @@ function ChangeChip({ value, unit = '%', preferred, className }: { value: number
   const tone = !preferred || !dir ? 'bg-track text-grey-ink' : dir === preferred ? 'bg-mint-soft text-mint-ink' : 'bg-gold-soft text-gold-ink';
   const Arrow = dir === 'down' ? ArrowDown : dir === 'up' ? ArrowUpRight : ArrowRight;
   return (
-    <span className={cn('inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums', tone, className)}>
+    <span className={cn('inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-caption font-semibold whitespace-nowrap tabular-nums', tone, className)}>
       <Arrow className="size-3" aria-hidden />
       {dir === 'up' ? '+' : ''}
       {rounded.toFixed(1)}
@@ -79,11 +79,11 @@ function Kpi({ index, label, accent, value, children, foot }: { index: number; l
         <span aria-hidden className={cn('size-2.5 rounded-[3px]', accent)} />
         {label}
       </div>
-      <div className="reveal-fade mt-3 text-[2.25rem] leading-none font-semibold tracking-tight tabular-nums" style={at(index, 200)}>
+      <div className="reveal-fade mt-3 text-display leading-none tabular-nums" style={at(index, 200)}>
         {value}
       </div>
       <div className="mt-5">{children}</div>
-      <div className="reveal-fade mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" style={at(index, 700)}>
+      <div className="reveal-fade mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground" style={at(index, 700)}>
         {foot}
       </div>
     </div>
@@ -116,7 +116,7 @@ function Kpis({ month }: { month: Month }) {
           <span className="grow-x block rounded-[3px] bg-violet" style={{ ...at(1, 300), width: `${(current.runs / total) * 100}%` }} />
           <span className="grow-x block flex-1 rounded-[3px] bg-violet-soft" style={at(1, 380)} />
         </div>
-        <p className="reveal-fade mt-2 flex items-center gap-3 text-xs text-muted-foreground" style={at(1, 600)}>
+        <p className="reveal-fade mt-2 flex items-center gap-3 text-small text-muted-foreground" style={at(1, 600)}>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-violet" aria-hidden />{copy.home.overview.performance.current}</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px] bg-violet-soft" aria-hidden />{o.kpi.previous}</span>
         </p>
@@ -141,7 +141,7 @@ function Kpis({ month }: { month: Month }) {
           </div>
           <span aria-hidden className="absolute -top-1.5 -bottom-1.5 w-0.5 rounded-full bg-foreground" style={{ left: `${(TARGET / 100) * 100}%` }} />
         </div>
-        <p className="reveal-fade mt-2 text-xs text-muted-foreground" style={at(2, 800)}>{o.kpi.target}</p>
+        <p className="reveal-fade mt-2 text-small text-muted-foreground" style={at(2, 800)}>{o.kpi.target}</p>
       </Kpi>
       <Kpi
         index={3}
@@ -200,7 +200,7 @@ function Insights({ month }: { month: Month }) {
       </div>
       <ul className="relative flex flex-col gap-2.5">
         {i.lines.map((line, n) => (
-          <li key={line} className="reveal flex items-start gap-2.5 text-[0.9375rem]" style={at(0, 700 + n * 160)}>
+          <li key={line} className="reveal flex items-start gap-2.5 text-body" style={at(0, 700 + n * 160)}>
             <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-foreground/60" />
             {line}
           </li>
@@ -208,13 +208,13 @@ function Insights({ month }: { month: Month }) {
       </ul>
       <div className="relative mt-auto flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
         <div>
-          <p className="text-xs text-muted-foreground">{i.saved}</p>
-          <p className="text-[1.25rem] font-semibold tracking-tight">{i.savedValue(hours)}</p>
-          <p className="text-xs text-muted-foreground">{i.savedBody}</p>
+          <p className="text-small text-muted-foreground">{i.saved}</p>
+          <p className="text-lead font-semibold tabular-nums">{i.savedValue(hours)}</p>
+          <p className="text-small text-muted-foreground">{i.savedBody}</p>
         </div>
         <ul className="flex -space-x-2" aria-label={copy.home.assistants.title}>
           {(Object.keys(SAMPLE_ASSISTANT_NAMES) as (keyof typeof SAMPLE_ASSISTANT_NAMES)[]).map((id) => (
-            <li key={id} title={SAMPLE_ASSISTANT_NAMES[id]} className={cn('inline-flex size-8 items-center justify-center rounded-full text-xs font-semibold ring-2 ring-surface', markerSoft[SAMPLE_TONE[id]])}>
+            <li key={id} title={SAMPLE_ASSISTANT_NAMES[id]} className={cn('inline-flex size-8 items-center justify-center rounded-full text-caption font-semibold ring-2 ring-surface', markerSoft[SAMPLE_TONE[id]])}>
               {SAMPLE_ASSISTANT_NAMES[id].slice(0, 1)}
             </li>
           ))}
@@ -246,7 +246,7 @@ function Performance() {
         {columns.map((c, i) => (
           <div key={`${c.label}-${range}`} className="flex flex-col gap-1.5 py-3 first:pt-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
             <dt className="text-small text-muted-foreground">{c.label}</dt>
-            <dd className="text-[1.5rem] leading-tight font-semibold tracking-tight tabular-nums">{c.value}</dd>
+            <dd className="text-heading tabular-nums">{c.value}</dd>
             <dd>
               <ChangeChip value={c.delta} {...(c.preferred ? { preferred: c.preferred } : {})} />
             </dd>
@@ -286,8 +286,8 @@ function ActivityLog() {
         <h2 id="log-title" className="text-title">{l.title}</h2>
         <SampleBadge label={o.sample} />
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[44rem] border-collapse text-small">
+      <div className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" tabIndex={0}>
+        <table className="w-full min-w-[44rem] border-collapse text-small tabular-nums">
           <thead>
             <tr className="reveal-fade border-y border-border bg-track text-left text-muted-foreground" style={at(0, 700)}>
               {columns.map((c, i) => (
@@ -309,7 +309,7 @@ function ActivityLog() {
                 </td>
                 <td className="border-l border-border px-4 py-3">{row.task}</td>
                 <td className="border-l border-border px-4 py-3">
-                  <span className={cn('inline-flex rounded-md px-2 py-0.5 text-xs font-semibold', statusChip[row.status])}>{l[row.status]}</span>
+                  <span className={cn('inline-flex rounded-md px-2 py-0.5 text-caption font-semibold', statusChip[row.status])}>{l[row.status]}</span>
                 </td>
                 <td className="border-l border-border px-4 py-3 whitespace-nowrap tabular-nums text-muted-foreground">{row.duration}</td>
                 <td className="border-l border-border px-4 py-3 text-right whitespace-nowrap tabular-nums">{usd(row.cost)}</td>

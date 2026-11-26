@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/nextjs-vite';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import '../app/globals.css';
 import { TooltipProvider } from '../components/ui/tooltip';
 
@@ -18,6 +19,8 @@ const preview: Preview = {
     },
     viewport: {
       options: {
+        mobile375: { name: 'Phone 375', styles: { width: '375px', height: '812px' } },
+        tablet768: { name: 'Tablet 768', styles: { width: '768px', height: '1024px' } },
         phone: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
         tablet: { name: 'Laptop 1024', styles: { width: '1024px', height: '768px' } },
         desktop: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },

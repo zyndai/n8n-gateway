@@ -4,6 +4,7 @@
 // shows the passport of the person or of an assistant in a dialog. The sidebar, Home, the assistant page and the chat
 // all open it from here, so they agree on the state.
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { saveIdentityResult, useIdentity, useQueryClient } from '@/lib/queries';
 import { toast } from 'sonner';
 import { OwnerIdentityCard, PassportCard } from '@/components/ds';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -44,19 +45,20 @@ type Target = { kind: 'owner'; expanded: boolean } | { kind: 'agent'; id: string
 
 export function PassportProvider({
   owner,
-  initial,
   assistants,
   preview,
   children,
 }: {
   owner: { name: string; handle: string; zyndId: string };
-  initial: { owner: IdentityResult | null; agents: Record<string, IdentityResult> };
   assistants: PassportAssistant[];
   preview: boolean;
   children: React.ReactNode;
 }) {
-  const [ownerResult, setOwnerResult] = useState(initial.owner);
-  const [agentResults, setAgentResults] = useState(initial.agents);
+  // The last checks live in the browser's data cache (the layout filled it): one place, shared with every page.
+  const client = useQueryClient();
+  const { data: identity } = useIdentity();
+  const ownerResult = identity?.owner ?? null;
+  const agentResults = useMemo(() => identity?.agents ?? {}, [identity]);
   const [checking, setChecking] = useState<string | null>(null);
   const [open, setOpen] = useState<Target | null>(null);
 
@@ -75,8 +77,7 @@ export function PassportProvider({
               : a?.published
                 ? { subject: { type: 'agent', id: id as string, networkId: 'zns:5a8e0c2f4b6d8e1f3a5c7e9b1d3f5a7c', keyFingerprint: 'Mn4pQe…r7XwVb' }, status: 'verified', checks: ['registry_entity_key', 'id_derives_from_key', 'card_signature', 'owner_signed_agent', 'registry_owner'].map((name) => ({ name, ok: true })), checkedAt: new Date().toISOString() }
                 : { subject: { type: 'agent', id: id as string, draftId: id as string }, status: 'failed', reason: 'not_published', checks: [], checkedAt: new Date().toISOString() };
-          if (kind === 'owner') setOwnerResult(fake);
-          else setAgentResults((m) => ({ ...m, [id as string]: fake }));
+          saveIdentityResult(client, fake, kind === 'owner' ? 'owner' : { agent: id as string });
           return fake;
         }
         const res = await fetch(kind === 'owner' ? '/api/identity/verify' : `/api/agents/${encodeURIComponent(id as string)}/identity`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -85,8 +86,7 @@ export function PassportProvider({
           toast.error(kind === 'owner' ? copy.passports.ownerCard.checkError : apiMessage(body.error));
           return null;
         }
-        if (kind === 'owner') setOwnerResult(body);
-        else setAgentResults((m) => ({ ...m, [id as string]: body }));
+        saveIdentityResult(client, body, kind === 'owner' ? 'owner' : { agent: id as string });
         return body;
       } catch {
         toast.error(kind === 'owner' ? copy.passports.ownerCard.checkError : copy.errors.network);
@@ -95,7 +95,7 @@ export function PassportProvider({
         setChecking(null);
       }
     },
-    [assistants, owner.handle, owner.zyndId, preview],
+    [assistants, client, owner.handle, owner.zyndId, preview],
   );
 
   const value = useMemo<Value>(

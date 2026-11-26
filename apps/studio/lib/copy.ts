@@ -169,6 +169,7 @@ export const copy = {
       updated: (when: string) => `Updated ${when}`,
       unavailable: "Couldn't load right now",
       none: 'Nothing here yet',
+      loading: 'Checking balance…',
     },
     passport: {
       claimed: 'Claimed',
@@ -583,6 +584,15 @@ export const copy = {
     steps: { checkingSource: 'Checking the source…' },
     showNetwork: 'Show the network',
     hideNetwork: 'Hide the network',
+    history: {
+      title: 'Chats',
+      new: 'New chat',
+      untitled: 'New chat',
+      empty: 'Your chats will appear here.',
+      minimize: 'Minimize chats',
+      expand: 'Show chats',
+      delete: (title: string) => `Delete chat: ${title}`,
+    },
     receipt: {
       title: (source: string, provider: string) => `${source} · ${provider}`,
       signed: (when: string) => `Signed ${when}`,

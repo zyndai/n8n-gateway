@@ -90,7 +90,7 @@ export function SidebarNavItem({ href, icon: Icon, label, active, count }: { hre
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group flex h-9 items-center gap-3 rounded-md border border-transparent px-3 text-[0.875rem] font-medium text-foreground/75 transition-[color,background-color,border-color,box-shadow] duration-[140ms] hover:bg-track hover:text-foreground motion-reduce:transition-none',
+        'group flex h-9 items-center gap-3 rounded-md border border-transparent px-3 text-body font-medium text-foreground/75 transition-[color,background-color,border-color,box-shadow] duration-[140ms] hover:bg-track hover:text-foreground motion-reduce:transition-none',
         active && 'border-border bg-surface text-foreground shadow-raised hover:bg-surface',
       )}
     >
@@ -113,11 +113,11 @@ export function SidebarSection({ title, action, children }: { title: string; act
   return (
     <section className="flex flex-col gap-1">
       <div className="flex items-center justify-between px-3 pb-1">
-        <h2 className="text-[0.75rem] font-medium text-muted-foreground">{title}</h2>
+        <h2 className="text-caption font-medium text-muted-foreground">{title}</h2>
         {action ? (
           <Link
             href={action.href}
-            className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[0.75rem] font-medium text-muted-foreground outline-none transition-colors hover:bg-track hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium text-muted-foreground outline-none transition-colors hover:bg-track hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Plus className="size-3" aria-hidden />
             {action.label}
@@ -153,7 +153,7 @@ export function SidebarAssistantItem({ href, name, marker, readiness, active }: 
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={cn('flex h-9 items-center gap-3 rounded-md border border-transparent px-3 text-sm text-foreground/75 transition-[color,background-color,border-color,box-shadow] duration-[140ms] hover:bg-track hover:text-foreground motion-reduce:transition-none', active && 'border-border bg-surface text-foreground shadow-raised hover:bg-surface')}
+      className={cn('flex h-9 items-center gap-3 rounded-md border border-transparent px-3 text-body text-foreground/75 transition-[color,background-color,border-color,box-shadow] duration-[140ms] hover:bg-track hover:text-foreground motion-reduce:transition-none', active && 'border-border bg-surface text-foreground shadow-raised hover:bg-surface')}
     >
       <span className={cn('size-2.5 shrink-0 rounded-[3px]', markerBg[marker], muted && 'opacity-40')} aria-hidden />
       <span className={cn('flex-1 truncate', muted && 'text-muted-foreground')}>{name}</span>
@@ -211,11 +211,11 @@ export function ProfileSelector({ name, handle, passport, menu }: { name: string
           </Avatar>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[0.875rem] font-semibold">{name}</span>
+              <span className="truncate text-body font-semibold">{name}</span>
               <StateIcon className={cn('size-3.5 shrink-0', stateTone)} aria-hidden />
               <span className="sr-only">{stateLabel}</span>
             </span>
-            <span className="block truncate text-[0.75rem] text-muted-foreground" title={`@${handle} · ${stateLabel}`}>
+            <span className="block truncate text-caption text-muted-foreground" title={`@${handle} · ${stateLabel}`}>
               @{handle}
             </span>
           </span>
@@ -254,7 +254,7 @@ export function ProfileSelector({ name, handle, passport, menu }: { name: string
 export function PromoCard({ title, body, action }: { title: string; body?: string; action: { label: string; href?: string; onClick?: () => void } }) {
   return (
     <div className="rounded-lg border border-border bg-surface p-3.5">
-      <p className="text-[0.8125rem] leading-snug font-medium">{title}</p>
+      <p className="text-small leading-snug font-medium">{title}</p>
       {body ? <p className="mt-1 text-small text-muted-foreground">{body}</p> : null}
       {action.href ? (
         <Button asChild size="sm" className="mt-3 w-full">
@@ -278,7 +278,7 @@ export function LiveBadge({ count, className }: { count: number; className?: str
     <span
       role="status"
       className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-md border bg-surface px-2.5 text-[0.8125rem] font-medium',
+        'inline-flex h-8 items-center gap-2 rounded-md border bg-surface px-2.5 text-small font-medium',
         live ? 'border-mint/60 text-foreground' : 'border-border text-muted-foreground',
         className,
       )}
@@ -287,7 +287,7 @@ export function LiveBadge({ count, className }: { count: number; className?: str
       {live ? (
         <>
           {copy.shell.live.label}
-          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-mint-soft px-1.5 text-[0.6875rem] font-semibold text-mint-ink tabular-nums">{count}</span>
+          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-mint-soft px-1.5 text-caption font-semibold text-mint-ink tabular-nums">{count}</span>
         </>
       ) : (
         copy.shell.live.none

@@ -12,12 +12,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { apiMessage, copy } from '@/lib/copy';
 import { formatUsd } from '@/lib/format';
+import { patchAssistant, refreshAssistants, removeAssistant, restoreAssistant, useQueryClient } from '@/lib/queries';
 import type { Agent, BuilderMode } from '@/lib/types';
 
 type Call = { method: 'PATCH' | 'POST' | 'DELETE'; path: string; body?: unknown };
 
 export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode }) {
   const router = useRouter();
+  const client = useQueryClient();
   const [name, setName] = useState(agent.name);
   const [description, setDescription] = useState(agent.summary.slice(0, DESCRIPTION_MAX));
   const [price, setPrice] = useState(agent.priceUsd ?? '');
@@ -50,36 +52,47 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
     }
   }
 
+  // Each change shows at once in the browser's data cache (the sidebar, the page title, the status badge), then the server
+  // confirms; if it refuses, the screen goes back and the person is told why (`act` shows the toast).
   async function save() {
-    if (preview) return void toast.success(copy.agent.saved);
     const trimmed = price.trim();
-    const ok = await act('save', { method: 'PATCH', path: `/api/agents/${encodeURIComponent(agent.id)}`, body: { name, summary: description, priceUsd: trimmed === '' ? null : trimmed } });
-    if (ok) {
-      toast.success(copy.agent.saved);
-      router.refresh();
+    const patch = { name, summary: description, priceUsd: trimmed === '' ? null : trimmed };
+    const before = patchAssistant(client, agent.id, patch);
+    if (preview) return void toast.success(copy.agent.saved);
+    const ok = await act('save', { method: 'PATCH', path: `/api/agents/${encodeURIComponent(agent.id)}`, body: patch });
+    if (!ok) {
+      if (before) patchAssistant(client, agent.id, { name: before.name, summary: before.summary, priceUsd: before.priceUsd });
+      return;
     }
+    toast.success(copy.agent.saved);
+    void refreshAssistants(client);
   }
 
   async function pause() {
+    const before = patchAssistant(client, agent.id, { status: 'paused' });
     if (preview) return void toast.success(copy.agent.paused);
     if (await act('pause', { method: 'POST', path: `/api/agents/${encodeURIComponent(agent.id)}/pause`, body: {} })) {
       toast.success(copy.agent.paused);
-      router.refresh();
-    }
+      void refreshAssistants(client);
+    } else if (before) patchAssistant(client, agent.id, { status: before.status });
   }
 
   async function remove() {
-    if (!preview && !(await act('delete', { method: 'DELETE', path: `/api/agents/${encodeURIComponent(agent.id)}` }))) return;
+    // It leaves the sidebar and the list at once, and the person leaves its page; if the server refuses, it comes back.
+    const before = removeAssistant(client, agent.id);
     setConfirming(false);
-    toast.success(copy.agent.deleted);
     router.push('/home');
-    router.refresh();
+    if (!preview && !(await act('delete', { method: 'DELETE', path: `/api/agents/${encodeURIComponent(agent.id)}` }))) {
+      if (before) restoreAssistant(client, before);
+      return;
+    }
+    toast.success(copy.agent.deleted);
   }
 
   return (
     <div className="space-y-6">
       <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold tracking-tight">{s.title}</h2>
+        <h2 className="text-title">{s.title}</h2>
         <div className="space-y-2">
           <Label htmlFor="set-name">{s.name}</Label>
           <Input id="set-name" value={name} maxLength={100} disabled={!enabled} onChange={(e) => setName(e.target.value)} />
@@ -87,7 +100,7 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
         <div className="space-y-2">
           <Label htmlFor="set-desc">{s.description}</Label>
           <Textarea id="set-desc" value={description} maxLength={DESCRIPTION_MAX} rows={3} disabled={!enabled} onChange={(e) => setDescription(e.target.value)} />
-          <p className="flex justify-between text-xs text-muted-foreground">
+          <p className="flex justify-between text-small text-muted-foreground">
             <span>{s.descriptionHelp}</span>
             <span className="tabular-nums">
               {description.length}/{DESCRIPTION_MAX}
@@ -97,7 +110,7 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
         <div className="space-y-2">
           <Label htmlFor="set-price">{s.price}</Label>
           <Input id="set-price" inputMode="decimal" value={price} disabled={!enabled} onChange={(e) => setPrice(e.target.value)} className="max-w-32 tabular-nums" />
-          <p className="text-xs text-muted-foreground">{s.priceHelp}</p>
+          <p className="text-small text-muted-foreground">{s.priceHelp}</p>
         </div>
         <Button disabled={!enabled || busy !== null || !name.trim() || !description.trim()} onClick={() => void save()}>
           {busy === 'save' ? <Loader2 className="animate-spin" aria-hidden /> : null}
@@ -108,8 +121,8 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
       <section className="divide-y rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:px-6">
           <div>
-            <h3 className="text-sm font-medium">{s.pause}</h3>
-            <p className="text-sm text-muted-foreground">{s.pauseHelp}</p>
+            <h3 className="text-body font-medium">{s.pause}</h3>
+            <p className="text-small text-muted-foreground">{s.pauseHelp}</p>
           </div>
           <Button variant="outline" disabled={!enabled || busy !== null || agent.status !== 'live'} onClick={() => void pause()}>
             {busy === 'pause' ? <Loader2 className="animate-spin" aria-hidden /> : <Pause aria-hidden />}
@@ -118,8 +131,8 @@ export function SettingsPanel({ agent, mode }: { agent: Agent; mode: BuilderMode
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:px-6">
           <div>
-            <h3 className="text-sm font-medium">{s.delete}</h3>
-            <p className="text-sm text-muted-foreground">{s.deleteHelp}</p>
+            <h3 className="text-body font-medium">{s.delete}</h3>
+            <p className="text-small text-muted-foreground">{s.deleteHelp}</p>
           </div>
           <Dialog open={confirming} onOpenChange={(o) => busy !== 'delete' && setConfirming(o)}>
             <DialogTrigger asChild>

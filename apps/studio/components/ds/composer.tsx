@@ -28,7 +28,7 @@ function OptionRow({ o }: { o: MentionOption }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">
           {o.name}
-          {o.shortId ? <span className="ml-1.5 font-normal text-muted-foreground">· {o.shortId}</span> : null}
+          {o.shortId ? <span className="ml-1.5 font-mono text-caption font-normal text-muted-foreground">· {o.shortId}</span> : null}
         </span>
         {o.reason ? <span className="block truncate text-small text-muted-foreground">{o.reason}</span> : null}
       </span>
@@ -38,7 +38,7 @@ function OptionRow({ o }: { o: MentionOption }) {
 
 export function MentionChip({ option, onRemove }: { option: Pick<MentionOption, 'name' | 'shortId'>; onRemove?: () => void }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-track py-1 pr-1 pl-2.5 text-sm font-medium text-foreground">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-track py-1 pr-1 pl-2.5 text-small font-medium text-foreground">
       <span className="truncate">{chipLabel(option)}</span>
       {onRemove ? (
         <button
@@ -201,7 +201,7 @@ export function ChatComposer({
       disabled={disabled}
       className={cn(
         'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md text-muted-foreground transition-colors duration-[140ms] outline-none hover:bg-track hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-        expandable || home ? 'h-8 border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:border-foreground/30 hover:bg-surface' : 'mb-0.5 size-9',
+        expandable || home ? 'h-8 border border-border bg-surface px-2.5 text-small font-medium text-foreground hover:border-foreground/30 hover:bg-surface' : 'mb-0.5 size-9',
       )}
     >
       <AtSign className={expandable || home ? 'size-3.5' : 'size-[19px]'} aria-hidden />
@@ -275,7 +275,7 @@ export function ChatComposer({
                   setExpanded(true);
                   requestAnimationFrame(() => textRef.current?.focus());
                 }}
-                className="min-w-0 flex-1 rounded-md px-3 py-2 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 flex-1 rounded-md px-3 py-2 text-left text-small text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {placeholder}
               </button>
@@ -324,7 +324,7 @@ export function ChatComposer({
                   onKeyDown={onKeyDown}
                   onFocus={expandable ? () => setExpanded(true) : undefined}
                   onClick={(e) => updateMention(value, e.currentTarget.selectionStart ?? value.length)}
-                  className="field-sizing-content max-h-48 min-h-7 w-full resize-none bg-transparent text-base leading-7 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                  className="field-sizing-content max-h-48 min-h-7 w-full resize-none bg-transparent text-body leading-7 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 />
                 <span className="sr-only" aria-live="polite">
                   {mode === 'typed' ? (typedList.length ? copy.ds.composer.matches(String(typedList.length)) : copy.ds.composer.noMatch) : ''}
@@ -405,7 +405,7 @@ export function ChatComposer({
                   onMouseEnter={() => o.readiness === 'ready' && setActive(i)}
                   onClick={() => pick(o)}
                   className={cn(
-                    'flex min-h-11 cursor-default items-center gap-3 rounded-md px-2.5 py-2 text-sm',
+                    'flex min-h-11 cursor-default items-center gap-3 rounded-md px-2.5 py-2 text-body',
                     i === active && 'bg-track',
                     o.readiness !== 'ready' && 'cursor-not-allowed opacity-60',
                   )}
@@ -415,7 +415,7 @@ export function ChatComposer({
               ))}
             </ul>
           ) : (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{copy.ds.composer.noMatch}</p>
+            <p className="px-3 py-6 text-center text-small text-muted-foreground">{copy.ds.composer.noMatch}</p>
           )
         ) : (
           <Command>

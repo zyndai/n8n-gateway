@@ -21,7 +21,7 @@ export function SharePreview({ agent, purpose, handle, mode }: { agent: Agent; p
   return (
     <SectionCard id="listing" icon={Share2} title={c.title}>
       <div className="space-y-6">
-        <p className="text-sm text-muted-foreground">{c.intro}</p>
+        <p className="text-body text-muted-foreground">{c.intro}</p>
 
         <div className="rounded-lg border border-border p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -42,24 +42,24 @@ export function SharePreview({ agent, purpose, handle, mode }: { agent: Agent; p
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="text-small text-muted-foreground">{c.receive}</dt>
-              <dd className="text-sm">{purpose?.reads ? `${purpose.reads}. ${agent.summary}` : agent.summary || c.receiveFallback}</dd>
+              <dd className="text-body">{purpose?.reads ? `${purpose.reads}. ${agent.summary}` : agent.summary || c.receiveFallback}</dd>
             </div>
             <div>
               <dt className="flex items-center gap-2 text-small text-muted-foreground">
                 {c.sampleOutput}
                 <SampleBadge />
               </dt>
-              <dd className="text-sm">{c.exampleAnswer}</dd>
+              <dd className="text-body">{c.exampleAnswer}</dd>
             </div>
           </dl>
         </div>
 
         <div className="rounded-lg bg-muted p-5">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold">{c.earningsTitle}</h3>
+            <h3 className="text-body font-semibold">{c.earningsTitle}</h3>
             <SampleBadge />
           </div>
-          <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
+          <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-body">
             <dt>{c.buyerPays}</dt>
             <dd className="text-right font-medium tabular-nums">{formatUsd(e.buyerUsd)}</dd>
             <dt className="text-muted-foreground">{c.specialist}</dt>
@@ -75,7 +75,7 @@ export function SharePreview({ agent, purpose, handle, mode }: { agent: Agent; p
         <div className="flex flex-wrap items-center gap-3">
           {live ? (
             <>
-              <p className="text-sm font-medium text-mint-ink">{c.live}</p>
+              <p className="text-body font-medium text-mint-ink">{c.live}</p>
               <Button variant="outline" onClick={() => openAssistant(agent.id)}>
                 {c.verifyAfter}
               </Button>

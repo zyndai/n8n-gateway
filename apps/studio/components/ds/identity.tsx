@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { copy } from '@/lib/copy';
 import type { BalanceAmount, PassportState } from '@/lib/contracts';
 import { formatUsd, timeAgo } from '@/lib/format';
+import { Bone } from './skeletons';
 import { cn } from '@/lib/utils';
 import { initialsOf } from './shell';
 
@@ -26,7 +27,7 @@ export function PassportChip({ state, className, label }: { state: PassportState
   const c = chip[state];
   const Icon = c.icon;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold', c.cls, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-caption font-semibold', c.cls, className)}>
       <Icon className={cn('size-3.5', state === 'checking' && 'animate-spin motion-reduce:animate-none')} aria-hidden />
       {label ?? c.label}
     </span>
@@ -64,17 +65,17 @@ export function OwnerIdentityCard({ name, username, state, checkedAt, onVerify, 
           ) : null}
         </div>
         <div className={cn('mt-5 flex items-start gap-4', expanded && 'mt-7 flex-col sm:flex-row sm:items-center sm:gap-8')}>
-          <div className={cn('grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-surface text-xl font-semibold text-foreground sm:size-20', expanded && 'size-24 text-3xl sm:size-36 sm:text-5xl')} aria-hidden>
+          <div className={cn('grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-surface text-title text-foreground sm:size-20', expanded && 'size-24 text-heading sm:size-36 sm:text-display')} aria-hidden>
             {initialsOf(name)}
           </div>
           <dl className="min-w-0 space-y-2">
             <div>
               <dt className="text-small text-muted-foreground">{t.name}</dt>
-              <dd className={cn('wrap-anywhere text-title', expanded && 'text-2xl font-semibold sm:text-3xl')}>{name}</dd>
+              <dd className={cn('wrap-anywhere text-title', expanded && 'text-heading')}>{name}</dd>
             </div>
             <div>
               <dt className="text-small text-muted-foreground">{t.username}</dt>
-              <dd className={cn('wrap-anywhere text-sm font-medium', expanded && 'text-base')}>@{username}</dd>
+              <dd className={cn('wrap-anywhere text-body font-medium')}>@{username}</dd>
             </div>
           </dl>
         </div>
@@ -125,7 +126,7 @@ export function EvidenceList({ items, title = copy.ds.passport.evidence, checks 
           <div key={e.label} className="grid gap-0.5">
             <dt className="text-small text-muted-foreground">{e.label}</dt>
             <dd className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-xs">{e.value}</code>
+              <code className="min-w-0 flex-1 truncate font-mono text-small">{e.value}</code>
               <CopyButton value={e.value} />
             </dd>
           </div>
@@ -198,7 +199,7 @@ export function PassportCard({
         <PassportChip state={state} />
       </div>
       <div aria-live="polite" className="flex flex-col gap-1">
-        {explanation ? <p className="text-sm">{explanation}</p> : null}
+        {explanation ? <p className="text-small">{explanation}</p> : null}
         <p className="text-small text-muted-foreground">{checkedAt ? copy.ds.passport.lastChecked(timeAgo(checkedAt)) : copy.ds.passport.neverChecked}</p>
       </div>
       {details?.length ? (
@@ -206,7 +207,7 @@ export function PassportCard({
           {details.map((d) => (
             <div key={d.label}>
               <dt className="text-small text-muted-foreground">{d.label}</dt>
-              <dd className="text-sm font-medium">{d.value}</dd>
+              <dd className="text-body font-medium">{d.value}</dd>
             </div>
           ))}
         </dl>
@@ -252,11 +253,11 @@ export function BalancePanel({
       <div className="min-w-0">
         <p className="text-small font-medium text-muted-foreground">{label}</p>
         {loading ? (
-          <span className="mt-1 block h-8 w-24 animate-pulse rounded-md bg-surface/70" />
+          <Bone className="mt-1 h-8 w-24 bg-surface" />
         ) : ok ? (
-          <p className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-xl' : 'text-[1.75rem] leading-9')}>{formatUsd(amount.usd)}</p>
+          <p className={cn('font-semibold tracking-tight tabular-nums', compact ? 'text-title' : 'text-heading')}>{formatUsd(amount.usd)}</p>
         ) : (
-          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+          <p className="mt-1 flex items-center gap-1.5 text-body font-medium">
             <CloudOff className="size-4 text-orange-ink" aria-hidden />
             {amount.state === 'none' ? copy.ds.balance.none : copy.ds.balance.unavailable}
           </p>

@@ -6,7 +6,7 @@ import { Slot } from "radix-ui"
 // Design system (DESIGN_SYSTEM §4.1, restyle). Status badges are text on a soft tone, never colour alone. `label` badges
 // are the small uppercase group labels ("NEEDS YOU"); `sample` marks every sample surface; `count` is the black count chip.
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2.5 py-0.5 text-caption whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
@@ -25,12 +25,12 @@ const badgeVariants = cva(
         draft: "bg-grey-soft text-grey-ink",
         paused: "bg-orange-soft text-orange-ink",
         sample: "border-dashed border-foreground/30 bg-surface text-muted-foreground",
-        count: "min-w-5 rounded-full bg-primary px-1.5 text-[0.6875rem] font-semibold text-primary-foreground",
+        count: "min-w-5 rounded-full bg-primary px-1.5 text-caption font-semibold tabular-nums text-primary-foreground",
       },
       shape: {
         default: "",
         // Uppercase group label, e.g. NEEDS YOU · HELD · DONE
-        label: "rounded-md px-2 text-micro uppercase",
+        label: "rounded-md px-2 text-caption tracking-wide uppercase",
       },
     },
     defaultVariants: {

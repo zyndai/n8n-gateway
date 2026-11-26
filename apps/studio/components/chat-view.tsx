@@ -5,30 +5,36 @@
 //
 // A message is sent once. Its key is made in the browser and kept while it is in flight, so a retry, a double click or
 // a reload resumes the same run instead of starting (and paying for) another (docs/studio/DESIGN.md §9).
-import { Building2, ChevronLeft, ClipboardCheck, Download, FileText, Info, Mail, Network, Trash2 } from '@/components/icons';
+import { Building2, ChevronLeft, ClipboardCheck, Download, FileText, Info, Mail, MessageSquare, Network, Trash2 } from '@/components/icons';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArtifactCard, AssistantMessage, ChatComposer, ConversationColumn, PassportChip, SerifTitle, UserMessage, type ArtifactAction } from '@/components/ds';
-import { NetworkController, useNetwork, type NetworkStart } from '@/components/network-controller';
+import { ArtifactCard, AssistantMessage, ChatComposer, ConversationColumn, PassportChip, PageTitle, UserMessage, type ArtifactAction } from '@/components/ds';
+import { NetworkController, useNetwork } from '@/components/network-controller';
 import { usePassports } from '@/components/passport-provider';
 import { ReceiptDetails, receiptSubtitle, receiptText } from '@/components/receipt-details';
 import { ReviewDrawer } from '@/components/review-drawer';
 import { useResolveInbox } from '@/components/use-inbox';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { useChatShell } from '@/components/chat-shell';
+import { ChatLoading } from '@/components/chat-loading';
+import { DEFAULT_CHAT, latestChatId, newChatId, saveChat, threadKey, useChatHistory, } from '@/lib/chat-history';
 import { newKey, runMessage, type RunOutcome } from '@/lib/chat-client';
 import type { InboxItem, MentionOption, SourceReceipt } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
 import { mentionOptions, type MentionSource } from '@/lib/mention';
+import { placeKeys, readPlace, writePlace } from '@/lib/place';
 import { saveCalls, type NetCall } from '@/lib/network';
+import { keys, useAssistant, useAssistants, useInbox, useQueryClient } from '@/lib/queries';
 import { clearActiveRun, clearPendingAsk, readActiveRun, readPendingAsk, saveActiveRun, savePendingAsk } from '@/lib/pending-ask';
 import { SAMPLE_RUN, sampleInbox } from '@/lib/sample';
+import { readinessOf } from '@/lib/status';
 import type { BuilderMode, ChatTurn } from '@/lib/types';
 import { useStoredText } from '@/lib/use-stored';
 
-const storeKey = (id: string) => `studio.chat.${id}`;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function parseTurns(raw: string | null | undefined): ChatTurn[] {
@@ -49,28 +55,54 @@ export interface ChatCurrent extends MentionSource {
 export interface ChatViewProps {
   assistants: MentionSource[];
   current: ChatCurrent | null;
+  /** Which of the assistant's chats is open. */
+  chatId: string;
   mode: BuilderMode;
-  network: NetworkStart | null;
   viewerName: string;
 }
 
+/**
+ * The chat page, read from the browser's data cache: the assistants come from what the browser already has, so the page
+ * shows at once. Nothing here waits for the chain or for n8n: the network panel reads its own start after the page shows.
+ */
+export function ChatRoute({ id, mode, viewerName }: { id: string | undefined; mode: BuilderMode; viewerName: string }) {
+  const list = useAssistants();
+  const one = useAssistant(id ?? '');
+  const asked = useSearchParams().get('c');
+  const { chats } = useChatHistory((list.data ?? []).map((a) => a.id));
+  if (list.isError && list.data === undefined) throw list.error;
+  if (list.data === undefined) return <ChatLoading />;
+  const assistants = list.data.map((a) => ({ id: a.id, name: a.name, ...readinessOf(a) }));
+  // The address names a chat (?c=); without one the assistant's newest chat opens.
+  const chatId = asked ?? (id === undefined ? DEFAULT_CHAT : latestChatId(id, chats));
+  if (id === undefined) return <ChatView assistants={assistants} current={null} chatId={chatId} mode={mode} viewerName={viewerName} />;
+  if (one.status === 'loading') return <ChatLoading />;
+  if (one.status === 'error') throw new Error('The assistants could not be read');
+  // Another person's id, or one that does not exist, is the same "nothing here".
+  if (one.status === 'missing' || !one.assistant) notFound();
+  const a = one.assistant;
+  return <ChatView assistants={assistants} current={{ id: a.id, name: a.name, ...readinessOf(a), creditUsd: a.creditUsd, hasWorkflow: a.hasWorkflow }} chatId={chatId} mode={mode} viewerName={viewerName} />;
+}
+
 export function ChatView(props: ChatViewProps) {
-  const { current, mode } = props;
-  const raw = useStoredText(current && mode !== 'off' ? storeKey(current.id) : null);
-  if (!current) return <Frame {...props} body={<ChooseAssistant assistants={props.assistants} />} />;
-  if (raw === undefined) return <div className="mx-auto mt-24 h-40 w-full max-w-[var(--chat-column)] animate-pulse rounded-card bg-muted" aria-hidden />;
+  const { current, mode, chatId } = props;
+  const raw = useStoredText(current && mode !== 'off' ? threadKey(current.id, chatId) : null);
+  if (!current) return <Frame current={null} body={<ChooseAssistant assistants={props.assistants} />} />;
+  if (raw === undefined) return <ChatLoading />;
   return (
-    <NetworkController agentId={current.id} agentName={current.name} mode={mode} built={current.hasWorkflow} creditUsd={current.creditUsd} network={props.network}>
-      <Thread key={current.id} {...props} current={current} saved={parseTurns(raw)} />
+    <NetworkController agentId={current.id} agentName={current.name} mode={mode} built={current.hasWorkflow} creditUsd={current.creditUsd}>
+      <Thread key={`${current.id}/${chatId}`} {...props} current={current} saved={parseTurns(raw)} />
     </NetworkController>
   );
 }
 
 // ---------------------------------------------------------------------------------------------------- frame
 
-/** The top bar and the conversation area, with the composer fixed at the bottom. */
-function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatViewProps & { body: React.ReactNode; composer?: React.ReactNode; panel?: React.ReactNode; showNet?: boolean; onToggleNet?: () => void }) {
+/** The top bar and the conversation area, with the composer fixed at the bottom and the chat history on the right. */
+function Frame({ current, body, composer, panel, showNet, onToggleNet }: Pick<ChatViewProps, 'current'> & { body: React.ReactNode; composer?: React.ReactNode; panel?: React.ReactNode; showNet?: boolean; onToggleNet?: () => void }) {
   const { stateOf, openAssistant } = usePassports();
+  const { openSheet } = useChatShell();
+  const h = copy.chat.history;
   return (
     <div className="relative flex min-h-[calc(100dvh-var(--toolbar-height))] flex-col">
       <header className="sticky top-[var(--toolbar-height)] z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
@@ -81,7 +113,7 @@ function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatVie
         </Button>
         <h1 className="text-title">{copy.chat.title}</h1>
         {current ? (
-          <button type="button" onClick={() => openAssistant(current.id)} className="flex items-center gap-2 rounded-md border border-border bg-surface py-1 pr-1 pl-3 text-sm font-medium outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring" aria-label={copy.home.assistants.passport(current.name)}>
+          <button type="button" onClick={() => openAssistant(current.id)} className="flex items-center gap-2 rounded-md border border-border bg-surface py-1 pr-1 pl-3 text-small font-medium outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring">
             @{current.name}
             <PassportChip state={stateOf(current.id)} />
           </button>
@@ -93,12 +125,16 @@ function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatVie
             {showNet ? copy.chat.hideNetwork : copy.chat.showNetwork}
           </Button>
         ) : null}
+        <Button variant="outline" size="sm" className="xl:hidden" onClick={openSheet}>
+          <MessageSquare aria-hidden />
+          {h.title}
+        </Button>
       </header>
       <div className={showNet && panel ? 'grid flex-1 gap-6 px-4 pt-10 sm:px-6 xl:grid-cols-[minmax(0,1fr)_26rem]' : 'flex-1 px-4 pt-10 sm:px-6'}>
         <div className="min-w-0">{body}</div>
         {showNet && panel ? <aside className="min-w-0 xl:sticky xl:top-[8rem] xl:self-start">{panel}</aside> : null}
       </div>
-      {composer ? <ComposerDock>{composer}</ComposerDock> : null}
+      {composer ? <ComposerDock className="xl:right-[var(--history-width)]">{composer}</ComposerDock> : null}
     </div>
   );
 }
@@ -122,8 +158,8 @@ function ChooseAssistant({ assistants }: { assistants: MentionSource[] }) {
   return (
     <ConversationColumn className="gap-6 pb-10 pt-[clamp(1.5rem,12vh,8rem)]">
       <div className="flex flex-col items-center gap-3 text-center">
-        <SerifTitle as="h2">{c.chooseTitle}</SerifTitle>
-        <p className="max-w-md text-sm text-muted-foreground">
+        <PageTitle as="h2">{c.chooseTitle}</PageTitle>
+        <p className="max-w-md text-small text-muted-foreground">
           {ready.length ? c.chooseBody : assistants.length ? c.noReadyAssistants : c.noAssistants}
         </p>
         {!assistants.length ? (
@@ -138,18 +174,21 @@ function ChooseAssistant({ assistants }: { assistants: MentionSource[] }) {
           inputRef={inputRef}
           options={options}
           target={target}
-          onTargetChange={setTarget}
+          onTargetChange={(o) => {
+            setTarget(o);
+            if (o) router.prefetch(`/chat/${encodeURIComponent(o.id)}`); // ready before Send is pressed
+          }}
           value={value}
           onValueChange={setValue}
           placeholder={c.placeholder}
           toolbarAction={
-            <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground">
+            <Button asChild variant="ghost" size="sm" className="text-small text-muted-foreground">
               <Link href="/review"><ClipboardCheck aria-hidden />{copy.home.shortcuts.review.title}</Link>
             </Button>
           }
           onSend={(text, to) => {
             savePendingAsk({ assistantId: to.id, message: text, key: newKey() });
-            router.push(`/chat/${encodeURIComponent(to.id)}`);
+            router.push(`/chat/${encodeURIComponent(to.id)}?c=${newChatId()}`);
           }}
         />
       ) : null}
@@ -182,9 +221,9 @@ function ChooseAssistant({ assistants }: { assistants: MentionSource[] }) {
   );
 }
 
-function ComposerDock({ children }: { children: React.ReactNode }) {
+function ComposerDock({ children, className }: { children: React.ReactNode; className?: string | undefined }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-4 pt-4 pb-5 backdrop-blur lg:left-[var(--sidebar-width)]">
+    <div className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-4 pt-4 pb-5 backdrop-blur lg:left-[var(--sidebar-width)]', className)}>
       <div className="pointer-events-auto mx-auto w-full max-w-[var(--chat-column)]">{children}</div>
     </div>
   );
@@ -197,19 +236,9 @@ function stepOf(calls: NetCall[]): string | undefined {
   return calls.some((c) => c.kind === 'source' && c.state === 'calling') ? copy.chat.steps.checkingSource : undefined;
 }
 
-/** The person's inbox, or null when it could not be read (the answers still show; their review state is just not up to date). */
-async function fetchInbox(): Promise<InboxItem[] | null> {
-  try {
-    const res = await fetch('/api/inbox?state=all', { cache: 'no-store' });
-    return res.ok ? ((await res.json()) as { items: InboxItem[] }).items : null;
-  } catch {
-    return null;
-  }
-}
-
 const lastUserText = (turns: ChatTurn[]): string | undefined => [...turns].reverse().find((t) => t.role === 'user')?.text;
 
-function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps & { current: ChatCurrent; saved: ChatTurn[] }) {
+function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatViewProps & { current: ChatCurrent; saved: ChatTurn[] }) {
   const router = useRouter();
   const net = useNetwork();
   const preview = mode === 'preview';
@@ -219,22 +248,28 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
   const targetOption = options.find((o) => o.id === current.id) ?? null;
 
   const [turns, setTurns] = useState<ChatTurn[]>(saved);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(() => readPlace(placeKeys.draft(current.id, chatId)) ?? '');
   const [target, setTarget] = useState<MentionOption | null>(targetOption);
   const [inflight, setInflight] = useState<{ text: string } | null>(null);
   const [step, setStep] = useState<string>();
   const [streaming, setStreaming] = useState<number | null>(null);
-  const [showNet, setShowNet] = useState(false);
-  const [inbox, setInbox] = useState<Record<string, InboxItem>>({});
+  const [showNet, setShowNet] = useState(() => readPlace(placeKeys.network) === '1');
+  // The inbox items behind the answers come from the browser's data cache (it also holds what was approved or dismissed);
+  // `extra` only holds the sample drafts a preview run makes.
+  const client = useQueryClient();
+  const cachedInbox = useInbox();
+  const [extra, setExtra] = useState<Record<string, InboxItem>>({});
+  const inbox = useMemo(() => ({ ...Object.fromEntries((cachedInbox.data ?? []).map((i) => [i.id, i])), ...extra }), [cachedInbox.data, extra]);
   const [drawer, setDrawer] = useState<InboxItem | null>(null);
   const [receipt, setReceipt] = useState<SourceReceipt | null>(null);
   const alive = useRef(true);
   const began = useRef(false);
+  const skipScroll = useRef(false);
   const turnsRef = useRef(turns);
   useEffect(() => {
     turnsRef.current = turns;
   });
-  const { resolve, busy } = useResolveInbox(preview);
+  const { resolve, busy } = useResolveInbox();
 
   useEffect(() => {
     alive.current = true;
@@ -242,34 +277,47 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
       alive.current = false;
     };
   }, []);
-  // The thread is kept in this browser, one per assistant, and the picture of the network is told what it holds.
+  // The thread is kept in this browser (and listed in the chat history), one per chat.
   useEffect(() => {
     if (!enabled || preview) return;
-    try {
-      window.localStorage.setItem(storeKey(current.id), JSON.stringify(turns.slice(-30)));
-    } catch {
-      /* the chat just does not come back after a reload */
-    }
-  }, [enabled, preview, current.id, turns]);
+    saveChat(current.id, chatId, turns);
+  }, [enabled, preview, current.id, chatId, turns]);
+  // Your place: the draft you were typing and how far you had scrolled come back when you return to this chat.
+  useEffect(() => writePlace(placeKeys.draft(current.id, chatId), value), [current.id, chatId, value]);
+  useEffect(() => writePlace(placeKeys.network, showNet ? '1' : null), [showNet]);
+  useEffect(() => {
+    const id = current.id;
+    const saved = Number(readPlace(placeKeys.scroll(id, chatId)));
+    if (saved > 0) window.scrollTo({ top: saved });
+    skipScroll.current = saved > 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      clearTimeout(t);
+      t = setTimeout(() => writePlace(placeKeys.scroll(id, chatId), String(Math.round(window.scrollY))), 150);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [current.id, chatId]);
   useEffect(() => {
     net.setTurns(turns);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns]);
   useEffect(() => {
+    // Coming back to a chat keeps your scroll position; anything new after that scrolls to the end.
+    if (skipScroll.current) {
+      skipScroll.current = false;
+      return;
+    }
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   }, [turns, inflight]);
 
-  /** The inbox items behind the answers shown (their state may have changed since). */
+  /** A run made a new inbox item: read the inbox again (the cache refreshes and every screen that shows it follows). */
   const loadInbox = () => {
-    if (preview) return;
-    void fetchInbox().then((list) => {
-      if (list && alive.current) setInbox(Object.fromEntries(list.map((i) => [i.id, i])));
-    });
+    if (!preview) void client.invalidateQueries({ queryKey: keys.inbox });
   };
-  useEffect(() => {
-    if (turns.some((t) => t.inboxItemId)) loadInbox();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const add = (t: ChatTurn) => {
     if (!alive.current) return;
@@ -286,7 +334,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
     }
     const item = sampleInbox()[0] as ReturnType<typeof sampleInbox>[number];
     const draft: InboxItem = { ...item, id: `preview-${Date.now()}`, assistantId: current.id, assistantName: current.name, state: 'open', createdAt: new Date().toISOString(), resolvedAt: null };
-    setInbox((m) => ({ ...m, [draft.id]: draft }));
+    setExtra((m) => ({ ...m, [draft.id]: draft }));
     return { kind: 'answer', runId: 'preview', reply: { status: 'success', answer: item.draft, receipts: item.receipts, inboxItemId: draft.id, helpers: [], costUsd: '0.050000', calls: [] } };
   }
 
@@ -299,7 +347,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
     setStep(undefined);
     if (!preview) {
       net.onRun({ type: 'start' });
-      saveActiveRun(current.id, { key, text, startedAt: new Date().toISOString(), ...(o.resume ? { runId: o.resume } : {}) });
+      saveActiveRun(current.id, { key, chatId, text, startedAt: new Date().toISOString(), ...(o.resume ? { runId: o.resume } : {}) });
     }
     const history = turnsRef.current.slice(-6).map((t) => ({ role: t.role, text: t.text }));
     let seen: NetCall[] = [];
@@ -312,7 +360,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
           ...(o.resume ? { resume: o.resume } : {}),
           isActive: () => alive.current,
           onStarted: (run) => {
-            saveActiveRun(current.id, { key, text, runId: run.runId, startedAt: new Date().toISOString() });
+            saveActiveRun(current.id, { key, chatId, text, runId: run.runId, startedAt: new Date().toISOString() });
             o.onStarted?.();
           },
           onCalls: (calls) => {
@@ -367,7 +415,9 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
       }
       return;
     }
-    const active = readActiveRun(current.id);
+    // A run belongs to the chat it was sent from: another chat of the same assistant does not pick it up.
+    const found = readActiveRun(current.id);
+    const active = found && (found.chatId ?? DEFAULT_CHAT) === chatId ? found : null;
     if (pending) {
       const same = active?.key === pending.key;
       const shown = same && lastUserText(turnsRef.current) === pending.message;
@@ -389,10 +439,10 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
   async function act(item: InboxItem, to: 'approved' | 'dismissed') {
     const next = await resolve(item, to);
     if (!next) return;
-    setInbox((m) => ({ ...m, [next.id]: next }));
+    // Live: the cache already holds the new state. Preview has no server, so the sample draft is kept here.
+    if (preview) setExtra((m) => ({ ...m, [next.id]: next }));
     setDrawer((d) => (d?.id === next.id ? next : d));
     if (to === 'approved') toast.success(copy.review.approved);
-    if (!preview) router.refresh();
   }
 
   function download(r: SourceReceipt) {
@@ -477,16 +527,16 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
 
   const body = (
     <ConversationColumn>
-      {mode === 'off' ? <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{copy.agent.notAvailable}</p> : null}
+      {mode === 'off' ? <p className="rounded-lg border border-dashed p-4 text-small text-muted-foreground">{copy.agent.notAvailable}</p> : null}
       {mode === 'live' && !current.hasWorkflow ? (
-        <div className="space-y-3 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        <div className="space-y-3 rounded-lg border border-dashed p-4 text-small text-muted-foreground">
           <p>{copy.agent.notBuilt}</p>
           <Button asChild size="sm" variant="outline">
             <Link href={`/agents/new?agent=${encodeURIComponent(current.id)}`}>{copy.agent.finishBuilding}</Link>
           </Button>
         </div>
       ) : null}
-      {enabled && turns.length === 0 && !inflight ? <p className="text-center text-sm text-muted-foreground">{copy.agent.chatEmpty}</p> : null}
+      {enabled && turns.length === 0 && !inflight ? <p className="text-center text-small text-muted-foreground">{copy.agent.chatEmpty}</p> : null}
       {turns.map((t, i) =>
         t.role === 'user' ? (
           <UserMessage key={i} text={t.text} name={viewerName} {...(enabled ? { onEdit: (next: string) => void ask(next) } : {})} />
@@ -509,7 +559,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
 
   return (
     <>
-      <Frame assistants={assistants} current={current} mode={mode} network={null} viewerName={viewerName} body={body} composer={composer} panel={net.panel} showNet={showNet} onToggleNet={() => setShowNet((s) => !s)} />
+      <Frame current={current} body={body} composer={composer} panel={net.panel} showNet={showNet} onToggleNet={() => setShowNet((s) => !s)} />
       <ReviewDrawer item={drawer} onClose={() => setDrawer(null)} onResolve={(i, to) => void act(i, to)} busy={busy} />
       <Dialog open={receipt !== null} onOpenChange={(o) => !o && setReceipt(null)}>
         <DialogContent className="max-w-lg">

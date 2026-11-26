@@ -8,7 +8,7 @@ import { ChatComposer } from '../composer';
 import { ArtifactCard, AssistantMessage, ConversationColumn, UserMessage } from '../conversation';
 import { BalancePanel } from '../identity';
 import { AssistantTile, CreateTile, GroupedTable, RowMark } from '../lists';
-import { SectionCard, SerifTitle } from '../page';
+import { SectionCard, PageTitle } from '../page';
 import { AppShell, LiveBadge, markerFor, ProfileSelector, PromoCard, Sidebar, SidebarAssistantItem, SidebarNavItem, SidebarSection } from '../shell';
 import { ASSISTANTS, balancesOk, heldItem, MENTIONS, OWNER, reviewItem } from './sample-data';
 
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 function StudioSidebar() {
   return (
     <Sidebar
-      top={<span className="text-[15px] font-semibold tracking-tight">Zynd Studio</span>}
+      top={<span className="text-body font-semibold tracking-tight">Zynd Studio</span>}
       bottom={
         <>
           <PromoCard title="Share Flight Watch with other businesses on Zynd" action={{ label: 'Preview listing', href: '#preview' }} />
@@ -113,7 +113,7 @@ function HomeChatPage() {
       <div className="mx-auto flex max-w-[var(--chat-column)] flex-col gap-8 px-4 pt-20 pb-10">
         <div className="flex flex-col items-center gap-2 text-center">
           <p className="text-body text-muted-foreground">Hello, Maya</p>
-          <SerifTitle>How can I help you today?</SerifTitle>
+          <PageTitle>How can I help you today?</PageTitle>
         </div>
         <ChatComposer variant="home" options={MENTIONS} target={target} onTargetChange={setTarget} value={value} onValueChange={setValue} onSend={() => setValue('')} />
       </div>
@@ -131,8 +131,8 @@ function ChatPage() {
           <Button variant="ghost" size="icon-sm" aria-label="Back to Home">
             <ArrowLeft />
           </Button>
-          <span className="text-sm font-medium">Ask</span>
-          <span className="text-sm text-muted-foreground">· @Flight Watch</span>
+          <span className="text-small font-medium">Ask</span>
+          <span className="text-small text-muted-foreground">· @Flight Watch</span>
           <Button variant="outline" size="sm" className="ml-auto">
             <Network /> Show the network
           </Button>

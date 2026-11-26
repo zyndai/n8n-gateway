@@ -18,8 +18,8 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
 
   return (
     <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
-      <h1 className="text-xl font-semibold">{copy.errors.loadFailedTitle}</h1>
-      <p className="text-sm text-muted-foreground">{copy.errors.loadFailed}</p>
+      <h1 className="text-heading">{copy.errors.loadFailedTitle}</h1>
+      <p className="text-body text-muted-foreground">{copy.errors.loadFailed}</p>
       <div className="mt-2 flex gap-2">
         <Button onClick={() => retry()}>{copy.errors.retry}</Button>
         <Button asChild variant="outline">
