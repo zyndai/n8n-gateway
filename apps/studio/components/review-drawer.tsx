@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, X } from 'lucide-react';
+import { Check, X } from '@/components/icons';
 import { ReceiptDetails } from '@/components/receipt-details';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                 <h3 id="draft-h" className="mb-2 text-sm font-semibold">
                   {c.draft}
                 </h3>
-                <p className="rounded-lg bg-lavender-soft px-4 py-3 text-sm leading-6 whitespace-pre-wrap">{item.draft}</p>
+                <p className="rounded-lg bg-muted px-4 py-3 text-sm leading-6 whitespace-pre-wrap">{item.draft}</p>
               </section>
               {item.receipts.length > 0 ? (
                 <section aria-labelledby="source-h" className="space-y-3">
@@ -62,7 +62,7 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                 </Button>
                 {/* A held answer is not offered for approval: it stays held until it has fresh data. */}
                 {item.kind === 'review' ? (
-                  <Button variant="gradient" disabled={busy} onClick={() => onResolve(item, 'approved')}>
+                  <Button variant="default" disabled={busy} onClick={() => onResolve(item, 'approved')}>
                     <Check aria-hidden />
                     {c.approve}
                   </Button>

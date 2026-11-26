@@ -5,12 +5,12 @@
 //
 // A message is sent once. Its key is made in the browser and kept while it is in flight, so a retry, a double click or
 // a reload resumes the same run instead of starting (and paying for) another (docs/studio/DESIGN.md §9).
-import { ChevronLeft, Download, FileText, Info, Mail, Network, Trash2 } from 'lucide-react';
+import { Building2, ChevronLeft, ClipboardCheck, Download, FileText, Info, Mail, Network, Trash2 } from '@/components/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArtifactCard, AssistantAvatar, AssistantMessage, ChatComposer, ConversationColumn, PassportChip, UserMessage, type ArtifactAction } from '@/components/ds';
+import { ArtifactCard, AssistantMessage, ChatComposer, ConversationColumn, PassportChip, SerifTitle, UserMessage, type ArtifactAction } from '@/components/ds';
 import { NetworkController, useNetwork, type NetworkStart } from '@/components/network-controller';
 import { usePassports } from '@/components/passport-provider';
 import { ReceiptDetails, receiptSubtitle, receiptText } from '@/components/receipt-details';
@@ -58,7 +58,7 @@ export function ChatView(props: ChatViewProps) {
   const { current, mode } = props;
   const raw = useStoredText(current && mode !== 'off' ? storeKey(current.id) : null);
   if (!current) return <Frame {...props} body={<ChooseAssistant assistants={props.assistants} />} />;
-  if (raw === undefined) return <div className="mx-auto mt-24 h-40 w-full max-w-[var(--chat-column)] animate-pulse rounded-card bg-lavender-softer" aria-hidden />;
+  if (raw === undefined) return <div className="mx-auto mt-24 h-40 w-full max-w-[var(--chat-column)] animate-pulse rounded-card bg-muted" aria-hidden />;
   return (
     <NetworkController agentId={current.id} agentName={current.name} mode={mode} built={current.hasWorkflow} creditUsd={current.creditUsd} network={props.network}>
       <Thread key={current.id} {...props} current={current} saved={parseTurns(raw)} />
@@ -72,8 +72,8 @@ export function ChatView(props: ChatViewProps) {
 function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatViewProps & { body: React.ReactNode; composer?: React.ReactNode; panel?: React.ReactNode; showNet?: boolean; onToggleNet?: () => void }) {
   const { stateOf, openAssistant } = usePassports();
   return (
-    <div className="relative flex min-h-dvh flex-col">
-      <header className="sticky top-14 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6 lg:top-0">
+    <div className="relative flex min-h-[calc(100dvh-var(--toolbar-height))] flex-col">
+      <header className="sticky top-[var(--toolbar-height)] z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
         <Button asChild variant="ghost" size="icon-sm" aria-label={copy.chat.back}>
           <Link href="/home">
             <ChevronLeft />
@@ -81,7 +81,7 @@ function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatVie
         </Button>
         <h1 className="text-title">{copy.chat.title}</h1>
         {current ? (
-          <button type="button" onClick={() => openAssistant(current.id)} className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-1 pl-3 text-sm font-medium outline-none hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring" aria-label={copy.home.assistants.passport(current.name)}>
+          <button type="button" onClick={() => openAssistant(current.id)} className="flex items-center gap-2 rounded-md border border-border bg-surface py-1 pr-1 pl-3 text-sm font-medium outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring" aria-label={copy.home.assistants.passport(current.name)}>
             @{current.name}
             <PassportChip state={stateOf(current.id)} />
           </button>
@@ -96,7 +96,7 @@ function Frame({ current, body, composer, panel, showNet, onToggleNet }: ChatVie
       </header>
       <div className={showNet && panel ? 'grid flex-1 gap-6 px-4 pt-10 sm:px-6 xl:grid-cols-[minmax(0,1fr)_26rem]' : 'flex-1 px-4 pt-10 sm:px-6'}>
         <div className="min-w-0">{body}</div>
-        {showNet && panel ? <aside className="min-w-0 xl:sticky xl:top-[4.5rem] xl:self-start">{panel}</aside> : null}
+        {showNet && panel ? <aside className="min-w-0 xl:sticky xl:top-[8rem] xl:self-start">{panel}</aside> : null}
       </div>
       {composer ? <ComposerDock>{composer}</ComposerDock> : null}
     </div>
@@ -111,53 +111,80 @@ function ChooseAssistant({ assistants }: { assistants: MentionSource[] }) {
   const options = useMemo(() => mentionOptions(assistants), [assistants]);
   const [value, setValue] = useState('');
   const [target, setTarget] = useState<MentionOption | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const c = copy.chat;
   const ready = options.filter((o) => o.readiness === 'ready');
+  const suggestions = [
+    { ...c.suggestions.summarize, icon: FileText },
+    { ...c.suggestions.check, icon: Building2 },
+    { ...c.suggestions.draft, icon: Mail },
+  ];
   return (
-    <>
-      <ConversationColumn>
-        <div className="flex flex-col items-center gap-4 pt-10 text-center">
-          <AssistantAvatar />
-          <h2 className="text-doc-title">{c.chooseTitle}</h2>
-          <p className="max-w-md text-sm text-muted-foreground">{assistants.length === 0 ? c.noAssistants : c.chooseBody}</p>
-          {assistants.length === 0 ? (
-            <Button asChild variant="gradient">
-              <Link href="/agents/new">{c.createFirst}</Link>
-            </Button>
-          ) : (
-            <ul className="flex flex-wrap justify-center gap-2" aria-label={copy.ds.composer.yours}>
-              {ready.map((o) => (
-                <li key={o.id}>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/chat/${encodeURIComponent(o.id)}`}>@{o.name}</Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </ConversationColumn>
-      <ComposerDock>
+    <ConversationColumn className="gap-6 pb-10 pt-[clamp(1.5rem,12vh,8rem)]">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <SerifTitle as="h2">{c.chooseTitle}</SerifTitle>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {ready.length ? c.chooseBody : assistants.length ? c.noReadyAssistants : c.noAssistants}
+        </p>
+        {!assistants.length ? (
+          <Button asChild variant="default">
+            <Link href="/agents/new">{c.createFirst}</Link>
+          </Button>
+        ) : null}
+      </div>
+      {assistants.length ? (
         <ChatComposer
+          expandable
+          inputRef={inputRef}
           options={options}
           target={target}
           onTargetChange={setTarget}
           value={value}
           onValueChange={setValue}
           placeholder={c.placeholder}
+          toolbarAction={
+            <Button asChild variant="ghost" size="sm" className="text-xs text-muted-foreground">
+              <Link href="/review"><ClipboardCheck aria-hidden />{copy.home.shortcuts.review.title}</Link>
+            </Button>
+          }
           onSend={(text, to) => {
             savePendingAsk({ assistantId: to.id, message: text, key: newKey() });
             router.push(`/chat/${encodeURIComponent(to.id)}`);
           }}
         />
-      </ComposerDock>
-    </>
+      ) : null}
+      {ready.length ? (
+        <ul className="flex flex-wrap justify-center gap-2" aria-label={c.suggestions.label}>
+          {suggestions.map(({ label, prompt, icon: Icon }) => (
+            <li key={label}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="bg-surface"
+                onClick={() => {
+                  setValue((draft) => draft.trim() ? `${draft.trimEnd()}\n${prompt}` : prompt);
+                  requestAnimationFrame(() => {
+                    const input = inputRef.current;
+                    if (!input) return;
+                    input.focus();
+                    input.setSelectionRange(input.value.length, input.value.length);
+                  });
+                }}
+              >
+                <Icon className="text-muted-foreground" aria-hidden />{label}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </ConversationColumn>
   );
 }
 
 function ComposerDock({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background from-60% to-transparent px-4 pt-10 pb-5 lg:left-[var(--sidebar-width)]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-4 pt-4 pb-5 backdrop-blur lg:left-[var(--sidebar-width)]">
       <div className="pointer-events-auto mx-auto w-full max-w-[var(--chat-column)]">{children}</div>
     </div>
   );
@@ -166,8 +193,8 @@ function ComposerDock({ children }: { children: React.ReactNode }) {
 // ---------------------------------------------------------------------------------------------------- one thread
 
 /** The step the person reads while a run goes on: checking the source once a data source is being used. */
-function stepOf(calls: NetCall[]): string {
-  return calls.some((c) => c.kind === 'source' && c.state === 'calling') ? copy.chat.steps.checkingSource : copy.chat.steps.working;
+function stepOf(calls: NetCall[]): string | undefined {
+  return calls.some((c) => c.kind === 'source' && c.state === 'calling') ? copy.chat.steps.checkingSource : undefined;
 }
 
 /** The person's inbox, or null when it could not be read (the answers still show; their review state is just not up to date). */
@@ -195,7 +222,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
   const [value, setValue] = useState('');
   const [target, setTarget] = useState<MentionOption | null>(targetOption);
   const [inflight, setInflight] = useState<{ text: string } | null>(null);
-  const [step, setStep] = useState<string>(copy.chat.steps.working);
+  const [step, setStep] = useState<string>();
   const [streaming, setStreaming] = useState<number | null>(null);
   const [showNet, setShowNet] = useState(false);
   const [inbox, setInbox] = useState<Record<string, InboxItem>>({});
@@ -246,7 +273,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
 
   const add = (t: ChatTurn) => {
     if (!alive.current) return;
-    setTurns((prev) => [...prev, t]);
+    setTurns((prev) => [...prev, { ...t, at: new Date().toISOString() }]);
   };
 
   async function previewRun(): Promise<RunOutcome> {
@@ -269,7 +296,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
     const key = o.key ?? newKey();
     if (o.addUser !== false) add({ role: 'user', text });
     setInflight({ text });
-    setStep(copy.chat.steps.working);
+    setStep(undefined);
     if (!preview) {
       net.onRun({ type: 'start' });
       saveActiveRun(current.id, { key, text, startedAt: new Date().toISOString(), ...(o.resume ? { runId: o.resume } : {}) });
@@ -311,6 +338,7 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
         {
           role: 'agent',
           text: r.answer,
+          at: new Date().toISOString(),
           used: { helpers: (r.helpers ?? []).length, costUsd: r.costUsd ?? '0' },
           net: savedCalls,
           ...(r.receipts?.length ? { receipts: r.receipts } : {}),
@@ -324,11 +352,21 @@ function Thread({ assistants, current, saved, mode, viewerName }: ChatViewProps 
     if (r.inboxItemId) loadInbox();
   }
 
-  // On arrival: send what Home handed over, or pick up a run that was in flight when the page was reloaded or left.
+  // Send the draft handed over by Home or Ask, or resume a live run after navigation.
   useEffect(() => {
-    if (began.current || !live) return;
+    if (began.current || !enabled) return;
     began.current = true;
     const pending = readPendingAsk(current.id);
+    if (preview) {
+      if (pending) {
+        queueMicrotask(() => {
+          if (!alive.current) return;
+          clearPendingAsk();
+          void ask(pending.message, { key: pending.key });
+        });
+      }
+      return;
+    }
     const active = readActiveRun(current.id);
     if (pending) {
       const same = active?.key === pending.key;

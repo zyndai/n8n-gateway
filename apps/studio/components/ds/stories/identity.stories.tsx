@@ -1,16 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { BalancePanel, PassportCard, PassportChip } from '../identity';
-import { agentDraft, agentFailed, agentVerified, balancesOk, balancesUnavailable, balancesZero, FLIGHT_WATCH_ID, NOW, OWNER, ownerVerified } from './sample-data';
+import { BalancePanel, OwnerIdentityCard, PassportCard, PassportChip } from '../identity';
+import { agentDraft, agentFailed, agentVerified, balancesOk, balancesUnavailable, balancesZero, FLIGHT_WATCH_ID, NOW, OWNER } from './sample-data';
 
 const meta = { title: 'Identity/Passports and balances' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 const checkNames: Record<string, string> = {
-  registry_key_binds_id: 'Your Zynd ID matches its key on the network',
-  handle_resolves: 'Your username points to your Zynd ID',
-  stored_key_matches: 'Zynd holds the matching key',
-  live_signature: 'A fresh signature checked just now',
   registry_entity_key: 'Registered on the network with its own key',
   id_derives_from_key: 'Its ID comes from that key',
   card_signature: 'Its public card is signed by that key',
@@ -31,22 +27,16 @@ export const Chips: Story = {
 export const OwnerPassport: Story = {
   render: () => (
     <div className="grid max-w-4xl gap-6 md:grid-cols-2">
-      <PassportCard title={OWNER.name} subtitle={`@${OWNER.handle}`} state="claimed" onVerify={() => undefined} />
-      <PassportCard
-        title={OWNER.name}
-        subtitle={`@${OWNER.handle}`}
-        state="verified"
-        checkedAt={NOW}
-        explanation="We checked that @maya-rao-x7k2 belongs to your Zynd ID on the network, and that Zynd holds the matching key — signed just now."
-        checks={ownerVerified.checks.map((c) => ({ label: checkNames[c.name] ?? c.name, ok: c.ok }))}
-        evidence={[
-          { label: 'Zynd ID', value: ownerVerified.subject.id },
-          { label: 'Key fingerprint', value: ownerVerified.subject.keyFingerprint ?? '' },
-        ]}
-        onVerify={() => undefined}
-      />
-      <PassportCard title={OWNER.name} subtitle={`@${OWNER.handle}`} state="checking" onVerify={() => undefined} />
-      <PassportCard title={OWNER.name} subtitle={`@${OWNER.handle}`} state="unavailable" checkedAt={NOW} explanation="We couldn't reach the network. Nothing is wrong with your identity; try again in a minute." onVerify={() => undefined} />
+      {(['claimed', 'verified', 'checking', 'failed', 'unavailable'] as const).map((state) => (
+        <OwnerIdentityCard
+          key={state}
+          name={OWNER.name}
+          username={OWNER.handle}
+          state={state}
+          checkedAt={state === 'claimed' || state === 'checking' ? undefined : NOW}
+          onVerify={() => undefined}
+        />
+      ))}
     </div>
   ),
 };

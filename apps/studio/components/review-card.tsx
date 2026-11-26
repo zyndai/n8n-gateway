@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck } from '@/components/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -80,7 +80,7 @@ export function ReviewCard({ initial, preview, limit, seeAll, id }: { initial: I
           countLabel={t.count}
           footer={
             seeAll ? (
-              <Link href="/review" className="inline-block rounded-md px-1 py-1 text-small font-medium text-primary-strong hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <Link href="/review" className="inline-block rounded-md px-1 py-1 text-small font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 {t.seeAll}
               </Link>
             ) : undefined

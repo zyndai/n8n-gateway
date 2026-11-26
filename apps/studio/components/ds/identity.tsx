@@ -2,33 +2,95 @@
 
 // Passports and the balance panel (DESIGN_SYSTEM §4.2). State is always icon + words, never colour alone.
 import * as React from 'react';
-import { Check, CloudOff, Copy, FileLock2, Loader2, RefreshCw, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Check, CloudOff, Copy, FileLock2, IdCard, Loader2, Maximize2, Minimize2, RefreshCw, Shield, ShieldAlert, ShieldCheck } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { copy } from '@/lib/copy';
 import type { BalanceAmount, PassportState } from '@/lib/contracts';
 import { formatUsd, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { initialsOf } from './shell';
 
 // ------------------------------------------------------------------------------------------------ PassportChip
 
 const chip: Record<PassportState, { icon: React.ComponentType<{ className?: string }>; cls: string; label: string }> = {
   claimed: { icon: Shield, cls: 'bg-grey-soft text-grey-ink', label: copy.ds.passport.claimed },
-  ready: { icon: Shield, cls: 'bg-lavender-soft text-primary-strong', label: copy.ds.passport.ready },
+  ready: { icon: Shield, cls: 'bg-muted text-foreground', label: copy.ds.passport.ready },
   draft: { icon: FileLock2, cls: 'bg-grey-soft text-grey-ink', label: copy.ds.passport.draft },
-  checking: { icon: Loader2, cls: 'bg-lavender-soft text-primary-strong', label: copy.ds.passport.checking },
+  checking: { icon: Loader2, cls: 'bg-muted text-foreground', label: copy.ds.passport.checking },
   verified: { icon: ShieldCheck, cls: 'bg-mint-soft text-mint-ink', label: copy.ds.passport.verified },
   failed: { icon: ShieldAlert, cls: 'bg-pink-soft text-pink-ink', label: copy.ds.passport.failed },
   unavailable: { icon: CloudOff, cls: 'bg-orange-soft text-orange-ink', label: copy.ds.passport.unavailable },
 };
 
-export function PassportChip({ state, className }: { state: PassportState; className?: string }) {
+export function PassportChip({ state, className, label }: { state: PassportState; className?: string; label?: string }) {
   const c = chip[state];
   const Icon = c.icon;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold', c.cls, className)}>
+    <span className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold', c.cls, className)}>
       <Icon className={cn('size-3.5', state === 'checking' && 'animate-spin motion-reduce:animate-none')} aria-hidden />
-      {c.label}
+      {label ?? c.label}
     </span>
+  );
+}
+
+export function OwnerIdentityCard({ name, username, state, checkedAt, onVerify, expanded = false, onToggleView }: {
+  name: string;
+  username: string;
+  state: PassportState;
+  checkedAt?: string | null;
+  onVerify: () => void;
+  expanded?: boolean;
+  onToggleView?: () => void;
+}) {
+  const t = copy.passports.ownerCard;
+  const p = copy.ds.passport;
+  const busy = state === 'checking';
+  const retry = state === 'failed' || state === 'unavailable';
+  const statusLabel = state === 'claimed' ? p.neverChecked : state === 'verified' ? p.short.verified : undefined;
+
+  return (
+    <div className="overflow-hidden rounded-card border border-border bg-card shadow-hairline">
+      <div className={cn('border-b border-border bg-track p-5 sm:p-6', expanded && 'sm:p-9')}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-small font-semibold text-foreground">
+            <IdCard className="size-5" aria-hidden />
+            {t.title}
+          </p>
+          {onToggleView ? (
+            <Button type="button" variant="ghost" size="sm" aria-expanded={expanded} onClick={onToggleView}>
+              {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              {expanded ? t.collapse : t.expand}
+            </Button>
+          ) : null}
+        </div>
+        <div className={cn('mt-5 flex items-start gap-4', expanded && 'mt-7 flex-col sm:flex-row sm:items-center sm:gap-8')}>
+          <div className={cn('grid size-16 shrink-0 place-items-center rounded-xl border border-border bg-surface text-xl font-semibold text-foreground sm:size-20', expanded && 'size-24 text-3xl sm:size-36 sm:text-5xl')} aria-hidden>
+            {initialsOf(name)}
+          </div>
+          <dl className="min-w-0 space-y-2">
+            <div>
+              <dt className="text-small text-muted-foreground">{t.name}</dt>
+              <dd className={cn('wrap-anywhere text-title', expanded && 'text-2xl font-semibold sm:text-3xl')}>{name}</dd>
+            </div>
+            <div>
+              <dt className="text-small text-muted-foreground">{t.username}</dt>
+              <dd className={cn('wrap-anywhere text-sm font-medium', expanded && 'text-base')}>@{username}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <div className={cn('flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6', expanded && 'sm:px-9')}>
+        <div role="status" className="space-y-1">
+          <PassportChip state={state} label={statusLabel} />
+          {checkedAt ? <p className="text-small text-muted-foreground">{p.lastChecked(timeAgo(checkedAt))}</p> : null}
+          {retry ? <p className="text-small text-muted-foreground">{state === 'failed' ? t.failed : t.unavailable}</p> : null}
+        </div>
+        <Button variant={state === 'verified' ? 'outline' : 'default'} onClick={onVerify} disabled={busy}>
+          {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : <ShieldCheck aria-hidden />}
+          {busy ? p.checking : retry ? t.retry : checkedAt ? p.verifyAgain : p.verify}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -42,7 +104,7 @@ export interface Evidence {
 /** Raw identifiers, collapsed by default. Values only: labels stay in plain words. */
 export function EvidenceList({ items, title = copy.ds.passport.evidence, checks }: { items: Evidence[]; title?: string; checks?: { label: string; ok: boolean }[] }) {
   return (
-    <details className="group rounded-lg border border-border bg-lavender-softer/60 px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
+    <details className="group rounded-lg border border-border bg-muted/60 px-4 py-3 [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between text-small font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {title}
         <span className="text-muted-foreground group-open:hidden">{copy.ds.showMore}</span>
@@ -186,7 +248,7 @@ export function BalancePanel({
   const loading = amount === undefined;
   const ok = amount?.state === 'ok';
   return (
-    <div className={cn('flex items-start justify-between gap-3 rounded-lg bg-lavender-soft px-5 py-4', compact && 'px-4 py-3', className)} aria-busy={loading || refreshing}>
+    <div className={cn('flex items-start justify-between gap-3 rounded-lg bg-muted px-5 py-4', compact && 'px-4 py-3', className)} aria-busy={loading || refreshing}>
       <div className="min-w-0">
         <p className="text-small font-medium text-muted-foreground">{label}</p>
         {loading ? (

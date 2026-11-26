@@ -3,10 +3,11 @@
 // The open, document-like conversation (DESIGN_SYSTEM §3.3): no bubbles. The person's words are large; the
 // assistant's answer reads like a short document, with artifact cards (source receipt, draft update) under it.
 import * as React from 'react';
-import { Check, Copy, Pencil, RotateCcw, type LucideIcon } from 'lucide-react';
+import { Check, Copy, Pencil, RotateCcw, type IconComponent } from '@/components/icons';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { ThinkingOrb } from '@/components/ui/thinking-orbs';
 import { copy } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 import { AssistantAvatar } from './page';
@@ -132,16 +133,22 @@ export function AssistantMessage({
   onStreamDone?: () => void;
   children?: React.ReactNode;
 }) {
+  if (status === 'thinking') {
+    return (
+      <article aria-label={name}>
+        <div role="status" className="inline-flex max-w-full items-center gap-2 rounded-md bg-track py-1 pl-2 pr-4 text-sm font-medium text-foreground sm:gap-3 sm:pr-6 sm:text-base">
+          <ThinkingOrb state="composing" size={64} theme="light" color="#6048ed" className="!size-12 shrink-0 sm:!size-16" aria-hidden />
+          <span>{step ?? copy.ds.message.thinking}</span>
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <article className="flex gap-4" aria-label={name} aria-busy={status === 'thinking' || status === 'streaming'}>
+    <article className="flex gap-4" aria-label={name} aria-busy={status === 'streaming'}>
       <AssistantAvatar className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-5">
-        {status === 'thinking' ? (
-          <p className="text-chat-assistant text-muted-foreground">
-            {step ?? copy.ds.message.thinking}
-            <TypingCaret />
-          </p>
-        ) : status === 'error' ? (
+        {status === 'error' ? (
           <div className="flex flex-col items-start gap-3">
             <p className="text-chat-assistant">{error ?? copy.ds.message.failed}</p>
             {onRetry ? (
@@ -165,7 +172,7 @@ export function AssistantMessage({
 }
 
 export function TypingCaret({ className }: { className?: string }) {
-  return <span aria-hidden className={cn('ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.15em] animate-caret bg-primary', className)} />;
+  return <span aria-hidden className={cn('ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[0.15em] animate-caret bg-foreground', className)} />;
 }
 
 /**
@@ -213,7 +220,7 @@ export function StreamingText({ text, animate, onDone, className }: { text: stri
 // ------------------------------------------------------------------------------------------------ ArtifactCard
 
 export interface ArtifactAction {
-  icon: LucideIcon;
+  icon: IconComponent;
   label: string;
   onClick: () => void;
   /** `approve`: the filled mint check circle. */
@@ -232,7 +239,7 @@ export function ArtifactCard({
   muted,
   className,
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   subtitle?: string;
   actions?: ArtifactAction[];
@@ -242,12 +249,12 @@ export function ArtifactCard({
 }) {
   return (
     <div className={cn('flex w-full max-w-[575px] items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-hairline', muted && 'opacity-70', className)}>
-      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-lavender-soft text-primary" aria-hidden>
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-track text-muted-foreground" aria-hidden>
         <Icon className="size-[18px]" />
       </span>
       <div className="min-w-0 flex-1">
         {onOpen ? (
-          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-[0.9375rem] font-semibold outline-none hover:text-primary-strong focus-visible:underline">
+          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-[0.9375rem] font-semibold outline-none hover:text-foreground focus-visible:underline">
             {title}
           </button>
         ) : (

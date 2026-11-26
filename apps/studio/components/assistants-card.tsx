@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { Briefcase } from '@/components/icons';
 import { AssistantTile, CreateTile, SampleBadge, SectionCard, markerFor } from '@/components/ds';
 import { usePassports } from '@/components/passport-provider';
 import type { BalanceAmount, Readiness } from '@/lib/contracts';
@@ -20,7 +20,7 @@ export function AssistantsCard({ assistants }: { assistants: AssistantRow[] }) {
   const { openAssistant } = usePassports();
   const t = copy.home.assistants;
   return (
-    <SectionCard icon={Sparkles} title={t.title}>
+    <SectionCard icon={Briefcase} title={t.title}>
       <div className="flex flex-col gap-1">
         <CreateTile href="/agents/new" label={t.create} />
         {assistants.map((a) => {
@@ -51,7 +51,7 @@ function StarterExample() {
   return (
     <a
       href={`/agents/new?idea=${encodeURIComponent(s.title)}`}
-      className="mt-1 flex flex-col gap-1 rounded-lg border border-dashed border-border p-4 outline-none transition-colors hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring"
+      className="mt-1 flex flex-col gap-1 rounded-lg border border-dashed border-border p-4 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-2">
         <span className="text-[0.9375rem] font-semibold">{s.title}</span>

@@ -8,7 +8,7 @@
 // The picture is one SVG (so it scales as a whole); cards are HTML inside it. Things that move fast (pulses, coins, the
 // counter) are written straight to the DOM so React does not re-render sixty times a second. Events arrive through the
 // `ref` (`play`), from the chat's poll loop, never from an effect.
-import { Bot, Database, Globe, Sparkles } from 'lucide-react';
+import { Bot, Brain, Database, Globe } from '@/components/icons';
 import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { copy } from '@/lib/copy';
 import { formatUsd } from '@/lib/format';
@@ -204,7 +204,7 @@ const useReducedMotion = () =>
 
 // --- the cards ---------------------------------------------------------------------------------------------------
 
-const ICON = { helper: Sparkles, source: Database, web: Globe, agent: Bot, candidate: Bot } as const;
+const ICON = { helper: Brain, source: Database, web: Globe, agent: Bot, candidate: Bot } as const;
 const KIND_LABEL: Record<GraphNode['kind'], string> = {
   helper: copy.network.ownHelper,
   source: copy.network.dataSource,
@@ -222,17 +222,17 @@ function Card({ node }: { node: GraphNode }) {
       className={cn(
         'flex h-full w-full flex-col justify-center gap-0.5 rounded-lg border bg-white px-2.5 py-1.5 text-[12px] leading-tight shadow-sm transition-[border-color,background-color,box-shadow] duration-500',
         // every fill is solid, so a link never shows through a card
-        state === 'calling' && 'border-violet-500 bg-violet-50 shadow-[0_0_0_3px_rgba(139,92,246,0.16)]',
+        state === 'calling' && 'border-violet bg-violet-soft shadow-[0_0_0_3px_rgba(96,72,237,0.16)]',
         state === 'failed' && 'border-rose-300 bg-rose-50',
-        state === 'idle' && used && 'border-violet-300 bg-[#faf8ff]',
+        state === 'idle' && used && 'border-violet/50 bg-surface',
         state === 'idle' && !used && 'border-border',
-        node.kind === 'agent' && state === 'idle' && !used && 'border-violet-200',
+        node.kind === 'agent' && state === 'idle' && !used && 'border-violet/30',
       )}
     >
       <div className="flex items-center gap-1.5">
-        <Icon className={cn('size-3 shrink-0', state === 'calling' ? 'text-violet-600' : state === 'failed' ? 'text-rose-500' : used ? 'text-violet-500' : 'text-zinc-400')} aria-hidden />
+        <Icon className={cn('size-3 shrink-0', state === 'calling' ? 'text-violet-ink' : state === 'failed' ? 'text-rose-500' : used ? 'text-violet' : 'text-zinc-400')} aria-hidden />
         <span className="min-w-0 flex-1 truncate font-medium text-zinc-900">{node.label}</span>
-        {state === 'calling' ? <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-violet-500" aria-hidden /> : null}
+        {state === 'calling' ? <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-violet" aria-hidden /> : null}
       </div>
       <div className="flex items-center justify-between gap-2 text-[10.5px] text-zinc-500">
         <span className="truncate">{node.priceUsd ? copy.network.perUse(formatUsd(node.priceUsd)) : KIND_LABEL[node.kind]}</span>
@@ -370,8 +370,8 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
       for (const id of ids) {
         const p = paths.current.get(id);
         if (!p || !p.isConnected) continue;
-        glide(g, p, { dir: 'out', color: '#8b5cf6', r: 3.4, dur: 620 });
-        glide(g, p, { dir: 'in', color: '#c4b5fd', r: 2.8, dur: 620, delay: 560 });
+        glide(g, p, { dir: 'out', color: '#6048ed', r: 3.4, dur: 620 });
+        glide(g, p, { dir: 'in', color: '#c5bcf9', r: 2.8, dur: 620, delay: 560 });
       }
     };
     fire();
@@ -403,7 +403,7 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
     <section className={cn('studio-net relative isolate flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm', className)} aria-label={copy.network.title}>
       <header className="relative z-10 flex items-center justify-between gap-3 border-b border-border px-4 py-2.5 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('size-2 shrink-0 rounded-full', running ? 'animate-pulse bg-violet-500' : 'bg-success')} aria-hidden />
+          <span className={cn('size-2 shrink-0 rounded-full', running ? 'animate-pulse bg-violet' : 'bg-success')} aria-hidden />
           <span className="truncate font-medium text-foreground">{status}</span>
         </div>
         <div className="flex shrink-0 items-center gap-3 text-[11px] text-muted-foreground">
@@ -420,17 +420,17 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="absolute inset-0 size-full" role="img" aria-label={`${agentName}: ${copy.network.title}`}>
           <defs>
             <radialGradient id="sn-glow-c" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.16" />
-              <stop offset="60%" stopColor="#8b5cf6" stopOpacity="0.05" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+              <stop offset="0%" stopColor="#6048ed" stopOpacity="0.16" />
+              <stop offset="60%" stopColor="#6048ed" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#6048ed" stopOpacity="0" />
             </radialGradient>
             <linearGradient id="sn-arc" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#a78bfa" />
-              <stop offset="100%" stopColor="#7c3aed" />
+              <stop offset="0%" stopColor="#8f7df3" />
+              <stop offset="100%" stopColor="#4b36c9" />
             </linearGradient>
             <radialGradient id="sn-sweep" cx="0" cy="0" r="150" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.2" />
+              <stop offset="0%" stopColor="#6048ed" stopOpacity="0" />
+              <stop offset="100%" stopColor="#6048ed" stopOpacity="0.2" />
             </radialGradient>
           </defs>
 
@@ -456,7 +456,7 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
                     d={linkPath(pos, hashBend(n.id))}
                     pathLength={1}
                     fill="none"
-                    stroke={failed ? '#fb7185' : active ? '#8b5cf6' : n.uses > 0 ? '#a78bfa' : '#d4d4d8'}
+                    stroke={failed ? '#fb7185' : active ? '#6048ed' : n.uses > 0 ? '#8f7df3' : '#d4d4d8'}
                     strokeWidth={active ? 2 : candidate ? 1 : 1.4}
                     strokeOpacity={candidate ? 0.8 : 1}
                     strokeDasharray={candidate ? '0.012 0.02' : undefined}
@@ -473,13 +473,13 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
           <g>
             <circle cx={CX} cy={CY} r={100} fill="url(#sn-glow-c)" className="sn-breathe sn-box" />
             {searching
-              ? [0, 0.75, 1.5].map((d) => <circle key={d} cx={CX} cy={CY} r={120} fill="none" stroke="#8b5cf6" strokeOpacity="0.45" strokeWidth="1.2" className="sn-ping sn-box" style={{ animationDelay: `${d}s` }} />)
+              ? [0, 0.75, 1.5].map((d) => <circle key={d} cx={CX} cy={CY} r={120} fill="none" stroke="#6048ed" strokeOpacity="0.45" strokeWidth="1.2" className="sn-ping sn-box" style={{ animationDelay: `${d}s` }} />)
               : null}
             {running && !asking ? (
               <g transform={`translate(${CX} ${CY})`} opacity={searching ? 1 : 0.45} style={{ transition: 'opacity 500ms' }}>
                 <g className="sn-sweep" style={{ transformBox: 'fill-box', transformOrigin: '0 0' }}>
                   <path d="M 0 0 L 150 0 A 150 150 0 0 1 114.9 96.4 Z" fill="url(#sn-sweep)" />
-                  <line x1="0" y1="0" x2="150" y2="0" stroke="#8b5cf6" strokeOpacity="0.6" strokeWidth="1.2" />
+                  <line x1="0" y1="0" x2="150" y2="0" stroke="#6048ed" strokeOpacity="0.6" strokeWidth="1.2" />
                 </g>
               </g>
             ) : null}
@@ -512,7 +512,7 @@ export function NetworkGraph({ agentName, creditUsd, peakUsd, nodes, live, runni
           {/* found: a ring opens where each new agent appears */}
           {bursts.map((b) => {
             const pos = layout.get(b.id);
-            return pos ? <circle key={b.key} cx={pos.x} cy={pos.y} r={30} fill="none" stroke="#8b5cf6" strokeWidth="1.5" className="sn-burst sn-box" /> : null;
+            return pos ? <circle key={b.key} cx={pos.x} cy={pos.y} r={30} fill="none" stroke="#6048ed" strokeWidth="1.5" className="sn-burst sn-box" /> : null;
           })}
 
           {/* the cards */}

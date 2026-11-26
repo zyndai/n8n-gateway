@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react';
+import { Settings } from '@/components/icons';
 import type { Metadata } from 'next';
 import { SectionCard } from '@/components/ds';
 import { PageFrame } from '@/components/page-frame';

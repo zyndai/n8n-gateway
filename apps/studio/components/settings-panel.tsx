@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Pause, Trash2 } from 'lucide-react';
+import { Loader2, Pause, Trash2 } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';

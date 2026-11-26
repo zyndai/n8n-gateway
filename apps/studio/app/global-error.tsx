@@ -13,7 +13,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           <button
             type="button"
             onClick={() => retry()}
-            style={{ marginTop: 12, padding: '8px 16px', borderRadius: 8, border: 0, background: '#6d28d9', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
+            style={{ marginTop: 12, padding: '8px 16px', borderRadius: 8, border: 0, background: '#171717', color: '#fff', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
           >
             {copy.errors.retry}
           </button>

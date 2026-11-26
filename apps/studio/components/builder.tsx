@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, Send, Sparkles, Square } from 'lucide-react';
+import { Loader2, Send, Square } from '@/components/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -395,7 +395,6 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
           {demo && !editing && asked === 1 && step === 0 && !thinking ? (
             <div className="border-t px-3 py-2">
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setInput(SAMPLE_BUILD.followUp)}>
-                <Sparkles aria-hidden />
                 {SAMPLE_BUILD.followUp}
               </Button>
             </div>
@@ -403,7 +402,6 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
           {demo && editing && asked === 0 && !thinking ? (
             <div className="border-t px-3 py-2">
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setInput(SAMPLE_EDIT.suggestion)}>
-                <Sparkles aria-hidden />
                 {SAMPLE_EDIT.suggestion}
               </Button>
             </div>

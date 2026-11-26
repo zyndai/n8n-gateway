@@ -1,6 +1,6 @@
 'use client';
 
-import { Wallet } from 'lucide-react';
+import { Wallet } from '@/components/icons';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { BalancePanel, SectionCard } from '@/components/ds';

@@ -4,97 +4,97 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Zynd Studio design tokens (P1). Spec: docs/studio/DESIGN_SYSTEM.md §2.
- * A pale lavender canvas, white cards and sidebar, one accent (purple #7861DC) for actions and focus, mint (#49CFC3)
- * for things that are fine or done, gradients only for "AI". Light theme only. The shadcn variable names are kept so
- * every stock component picks the values up. Contrast figures are in the spec; mint is never used for text
- * (--mint-ink is), and small purple text on tinted backgrounds uses --primary-strong.
+ * Zynd Studio design tokens (restyle R1). Spec: docs/studio/RESTYLE.md and DESIGN_SYSTEM.md §2.
+ * A calm neutral canvas, black primary actions, hairline borders. Colour is kept for charts, status and small
+ * markers: violet, cyan and gold mark assistants and chart series, green means live or fine. Light theme only.
+ * The shadcn variable names are kept so every stock component picks the values up.
  */
 :root {
   /* Surfaces and text */
-  --canvas: #f8f8ff;
-  --surface: #ffffff;
+  --canvas: #fdfdfd;
+  --surface: #fdfdfd;
+  --surface-2: #f7f7f7; /* sidebar and secondary surfaces */
+  --track: #f5f5f5; /* segmented control, composer toolbar, table header, hover */
   --background: var(--canvas);
-  --foreground: #16151c;
+  --foreground: #1c1c1c;
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
-  --muted: #f1f1f4;
-  --muted-foreground: #6b6b7b;
-  --border: #e9e9ef;
-  --input: #e9e9ef;
+  --muted: var(--track);
+  --muted-foreground: #62656d;
+  --border: #e2e5e8;
+  --input: #e2e5e8;
 
-  /* Purple: the one accent */
-  --primary: #7861dc;
-  --primary-strong: #6a52d0;
+  /* Primary action: black. */
+  --primary: #171717;
+  --primary-strong: #000000;
   --primary-foreground: #ffffff;
-  --ring: #7861dc;
-  --lavender-soft: #f1eefc;
-  --lavender-softer: #f6f4fe;
-  --secondary: var(--lavender-soft);
-  --secondary-foreground: var(--primary-strong);
-  --accent: var(--lavender-soft);
+  --ring: #1c1c1c;
+  --secondary: var(--track);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--track);
   --accent-foreground: var(--foreground);
 
-  /* Mint and the assistant marker colours */
-  --mint: #49cfc3;
-  --mint-soft: #e6f8f6;
-  --mint-ink: #0f766e;
-  --indigo: #5b6cf0;
-  --indigo-soft: #eef0fe;
-  --teal: #2bb3a8;
-  --teal-soft: #e3f6f4;
+  /* Violet, cyan and gold: charts and the small assistant markers only. */
+  --violet: #6048ed;
+  --violet-soft: #e5e0fd;
+  --violet-ink: #4b36c9;
+  --cyan: #50cafa;
+  --cyan-soft: #e7effb;
+  --cyan-ink: #0b6a94;
+  --gold: #eeb723;
+  --gold-soft: #fbf5e4;
+  --gold-ink: #8a5a00;
+
+  /* Green: live, done, fine. Never used as text colour (--mint-ink is). */
+  --mint: #49d77e;
+  --mint-soft: #f0f9f4;
+  --mint-ink: #167a40;
 
   /* Status tones (badges): always text + soft background, never colour alone */
-  --pink-soft: #fdecf2;
+  --pink-soft: #fcf2f3;
   --pink-ink: #b4235a;
-  --orange-soft: #fef3e2;
-  --orange-ink: #b45309;
-  --grey-soft: #f1f1f4;
+  --orange-soft: #fbf5e4;
+  --orange-ink: #8a5a00;
+  --grey-soft: var(--track);
   --grey-ink: #52525b;
   --destructive: #c2410c;
-  /* Kept for existing S3-S6 components (Live / Paused badges, notices). */
   --success: var(--mint-ink);
   --success-soft: var(--mint-soft);
   --warning: var(--orange-ink);
   --warning-soft: var(--orange-soft);
 
-  /* Charts (network graph, future dashboards) */
-  --chart-1: var(--primary);
-  --chart-2: var(--mint);
-  --chart-3: var(--indigo);
-  --chart-4: var(--teal);
+  /* Charts (network graph, Overview) */
+  --chart-1: var(--violet);
+  --chart-2: var(--cyan);
+  --chart-3: var(--gold);
+  --chart-4: var(--mint);
   --chart-5: var(--muted-foreground);
 
   /* Sidebar */
-  --sidebar: var(--surface);
+  --sidebar: var(--surface-2);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--lavender-soft);
+  --sidebar-accent: var(--track);
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* Gradients: only for AI (Ask button, floating button, assistant avatar, hero line, share card) */
-  --gradient-brand: linear-gradient(135deg, #7861dc 0%, #9b87f0 60%, #c9bdf8 100%);
-  --gradient-hero: linear-gradient(90deg, #1a9488 0%, #4f7fe6 45%, #7861dc 100%); /* every stop ≥ 3:1 on the canvas (large text) */
-  --gradient-outline: linear-gradient(90deg, #49cfc3, #7861dc);
+  /* Elevation: cards are flat; selected controls get a short, diffuse shadow */
+  --shadow-hairline: none;
+  --shadow-card-hover: 0 4px 16px -10px rgb(28 28 28 / 0.14);
+  --shadow-raised: 0 1px 2px rgb(28 28 28 / 0.06), 0 2px 6px -2px rgb(28 28 28 / 0.08);
+  --shadow-composer: 0 10px 30px -14px rgb(28 28 28 / 0.18);
 
-  /* Elevation */
-  --shadow-hairline: 0 1px 0 rgb(22 21 28 / 0.03);
-  --shadow-card-hover: 0 4px 16px -8px rgb(22 21 28 / 0.1);
-  --shadow-composer: 0 12px 40px -12px rgb(120 97 220 / 0.25);
-  --shadow-pill: 0 6px 16px -6px rgb(120 97 220 / 0.45);
-  --glow-ai: 0 8px 24px -6px rgb(120 97 220 / 0.45), 0 0 0 6px rgb(73 207 195 / 0.1);
-
-  /* Radii: 20px cards; buttons are pills (rounded-full) */
-  --radius: 1.25rem;
+  /* Radii: controls 10px, cards 14px */
+  --radius: 0.875rem;
 
   /* Layout */
   --sidebar-width: 270px;
-  --chat-column: 1060px;
+  --chat-column: 780px;
+  --toolbar-height: 64px;
 
   /* Motion */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -102,6 +102,7 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
@@ -125,15 +126,20 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-lavender-soft: var(--lavender-soft);
-  --color-lavender-softer: var(--lavender-softer);
+  --color-surface-2: var(--surface-2);
+  --color-track: var(--track);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-violet-ink: var(--violet-ink);
+  --color-cyan: var(--cyan);
+  --color-cyan-soft: var(--cyan-soft);
+  --color-cyan-ink: var(--cyan-ink);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-ink: var(--gold-ink);
   --color-mint: var(--mint);
   --color-mint-soft: var(--mint-soft);
   --color-mint-ink: var(--mint-ink);
-  --color-indigo: var(--indigo);
-  --color-indigo-soft: var(--indigo-soft);
-  --color-teal: var(--teal);
-  --color-teal-soft: var(--teal-soft);
   --color-pink-soft: var(--pink-soft);
   --color-pink-ink: var(--pink-ink);
   --color-orange-soft: var(--orange-soft);
@@ -158,18 +164,17 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
 
-  /* Radii: sm 8, md 12, lg 18, xl/card 20 */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1.125rem;
+  /* Radii: controls 10px (md), cards 14px */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
   --radius-xl: var(--radius);
   --radius-card: var(--radius);
 
   --shadow-hairline: var(--shadow-hairline);
   --shadow-card-hover: var(--shadow-card-hover);
   --shadow-composer: var(--shadow-composer);
-  --shadow-pill: var(--shadow-pill);
-  --shadow-glow-ai: var(--glow-ai);
+  --shadow-raised: var(--shadow-raised);
 
   /* Type scale (DESIGN_SYSTEM §2.3) */
   --text-display: 2.5rem;
@@ -227,40 +232,103 @@
 
 /* --- Design-system utilities (DESIGN_SYSTEM §2.2) ------------------------------------------------------------ */
 
-@utility bg-brand-gradient {
-  background-image: var(--gradient-brand);
+/* A faint dotted texture (composer, Insights). */
+@utility bg-dots {
+  background-image: radial-gradient(circle, rgb(28 28 28 / 0.14) 1px, transparent 1.2px);
+  background-size: 12px 12px;
 }
 
-/* Gradient text for the hero line. Falls back to solid purple where background-clip:text is unsupported. */
-@utility hero-gradient-text {
-  color: var(--primary);
-  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-    background-image: var(--gradient-hero);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+/* Restyle R8: subtle reveal motion, website timing (settles in about a second). Everything here has a still version for
+ * reduced motion: a short fade with values and charts in their final states. Space is reserved, so the layout never jumps. */
+@keyframes studio-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
-
-/* A 1px mint→purple outline on a white pill (double background: padding-box fill, border-box gradient). */
-@utility border-gradient-outline {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--surface), var(--surface)) padding-box,
-    var(--gradient-outline) border-box;
+@keyframes studio-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
-
-/* The faint square grid behind the top of Home, fading into the canvas. */
-@utility bg-faint-grid {
-  background-image:
-    linear-gradient(to right, rgb(120 97 220 / 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(120 97 220 / 0.06) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: linear-gradient(to bottom, black 0%, black 35%, transparent 75%);
+@keyframes studio-leave {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
-
-@utility glow-ai {
-  box-shadow: var(--glow-ai);
+@keyframes studio-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes studio-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* A block that rises into place. `--i` is its place in the sequence, `--d` extra delay. */
+.reveal {
+  animation: studio-rise 600ms var(--ease-out-soft) both;
+  animation-delay: calc(var(--i, 0) * 80ms + var(--d, 0ms));
+}
+/* The softer version for Chat mode: a short fade with a small rise. */
+.reveal-soft {
+  animation: studio-rise 400ms var(--ease-out-soft) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.reveal-fade {
+  animation: studio-fade 500ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 80ms + var(--d, 0ms));
+}
+.leave {
+  animation: studio-leave 180ms ease-in both;
+}
+/* A bar that grows from the left. */
+.grow-x {
+  transform-origin: left center;
+  animation: studio-grow-x 800ms var(--ease-out-soft) both;
+  animation-delay: calc(var(--i, 0) * 80ms + var(--d, 0ms));
+}
+/* A line that draws from left to right (the path has pathLength="1"). */
+.trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: studio-trace 900ms var(--ease-out-soft) forwards;
+  animation-delay: calc(var(--i, 0) * 80ms + var(--d, 0ms));
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-soft,
+  .reveal-fade {
+    animation: studio-fade 150ms linear both;
+    animation-delay: 0ms;
+  }
+  .leave {
+    animation: none;
+    opacity: 0;
+  }
+  .grow-x {
+    animation: none;
+  }
+  .trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes studio-caret {

@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpenCheck, Gauge } from 'lucide-react';
+import { BookOpenCheck, Gauge } from '@/components/icons';
 import Link from 'next/link';
 import { BalancePanel, PassportCard, SampleBadge, SectionCard } from '@/components/ds';
 import { usePassports } from '@/components/passport-provider';
@@ -47,7 +47,7 @@ export function AssistantOverview({ agent, purpose, balance, handle, mode }: { a
           </dl>
           <p className="mt-4 text-sm text-muted-foreground">{agent.summary}</p>
           {agent.hasWorkflow ? (
-            <Button asChild variant="gradient" className="mt-4">
+            <Button asChild variant="default" className="mt-4">
               <Link href={`/chat/${encodeURIComponent(agent.id)}`}>{p.ask}</Link>
             </Button>
           ) : null}
@@ -57,7 +57,7 @@ export function AssistantOverview({ agent, purpose, balance, handle, mode }: { a
         <BalancePanel label={p.balance} amount={balance} />
         <SectionCard icon={Gauge} title={p.reliability.title}>
           <p className="text-sm">{p.reliability.building}</p>
-          <div className="mt-4 rounded-lg bg-lavender-soft p-4">
+          <div className="mt-4 rounded-lg bg-muted p-4">
             <p className="flex items-center gap-2 text-small font-medium text-muted-foreground">
               {p.reliability.sampleHeading}
               <SampleBadge />

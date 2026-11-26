@@ -5,11 +5,12 @@
 // all open it from here, so they agree on the state.
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { PassportCard } from '@/components/ds';
+import { OwnerIdentityCard, PassportCard } from '@/components/ds';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { AssistantPurpose, IdentityResult, PassportState } from '@/lib/contracts';
 import { apiMessage, copy } from '@/lib/copy';
 import { passportChecks, passportEvidence, passportExplanation, passportState } from '@/lib/passport';
+import { cn } from '@/lib/utils';
 
 export interface PassportAssistant {
   id: string;
@@ -39,7 +40,7 @@ export function usePassports(): Value {
   return v;
 }
 
-type Target = { kind: 'owner' } | { kind: 'agent'; id: string };
+type Target = { kind: 'owner'; expanded: boolean } | { kind: 'agent'; id: string };
 
 export function PassportProvider({
   owner,
@@ -81,14 +82,14 @@ export function PassportProvider({
         const res = await fetch(kind === 'owner' ? '/api/identity/verify' : `/api/agents/${encodeURIComponent(id as string)}/identity`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         const body = (await res.json().catch(() => ({}))) as IdentityResult & { error?: string };
         if (!res.ok) {
-          toast.error(apiMessage(body.error));
+          toast.error(kind === 'owner' ? copy.passports.ownerCard.checkError : apiMessage(body.error));
           return null;
         }
         if (kind === 'owner') setOwnerResult(body);
         else setAgentResults((m) => ({ ...m, [id as string]: body }));
         return body;
       } catch {
-        toast.error(copy.errors.network);
+        toast.error(kind === 'owner' ? copy.passports.ownerCard.checkError : copy.errors.network);
         return null;
       } finally {
         setChecking(null);
@@ -106,7 +107,7 @@ export function PassportProvider({
         return passportState('agent', agentResults[id], { published: a?.published ?? false, checking: checking === id });
       },
       resultOf: (id) => agentResults[id] ?? null,
-      openOwner: () => setOpen({ kind: 'owner' }),
+      openOwner: () => setOpen({ kind: 'owner', expanded: false }),
       openAssistant: (id) => setOpen({ kind: 'agent', id }),
       verifyAssistant: (id) => run('agent', id),
       checking,
@@ -120,22 +121,25 @@ export function PassportProvider({
     <Ctx.Provider value={value}>
       {children}
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-xl gap-0 p-0 sm:max-w-xl" aria-describedby="passport-description">
+        <DialogContent className={cn(
+          'gap-0',
+          open?.kind === 'owner'
+            ? ['max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 pt-11', open.expanded ? 'sm:max-w-2xl' : 'sm:max-w-md']
+            : 'max-w-xl p-0 sm:max-w-xl',
+        )}>
           <DialogTitle className="sr-only">{open?.kind === 'owner' ? copy.passports.ownerTitle : (agent?.name ?? copy.ds.passport.evidence)}</DialogTitle>
-          <DialogDescription id="passport-description" className="sr-only">
-            {copy.ds.passport.evidence}
+          <DialogDescription className="sr-only">
+            {open?.kind === 'owner' ? copy.passports.ownerCard.description : copy.ds.passport.evidence}
           </DialogDescription>
           {open?.kind === 'owner' ? (
-            <PassportCard
-              className="border-0 shadow-none"
-              title={owner.name}
-              subtitle={copy.passports.ownerSubtitle(owner.handle)}
+            <OwnerIdentityCard
+              name={owner.name}
+              username={owner.handle}
               state={value.ownerState}
-              explanation={passportExplanation('owner', ownerResult, owner.handle)}
               checkedAt={ownerResult?.checkedAt ?? null}
-              checks={passportChecks(ownerResult)}
-              evidence={passportEvidence(ownerResult, { zyndId: owner.zyndId })}
               onVerify={() => void run('owner')}
+              expanded={open.expanded}
+              onToggleView={() => setOpen({ kind: 'owner', expanded: !open.expanded })}
             />
           ) : agent ? (
             <PassportCard

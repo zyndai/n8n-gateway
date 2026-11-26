@@ -174,12 +174,11 @@ The copy in **bold** or *italics* is the proposed wording. All user-facing copy 
 - **Header:**
   - the date;
   - **Hello, Maya**;
-  - **How can I help you today?** in gradient text;
-  - action pills: **Ask an assistant**, **Review drafts**, **Create an assistant**, **Verify identity**.
-- **Ask composer:** the hint *Type @ to choose an assistant.* Sending opens the **chat page** with that assistant and the message.
-- **Main column:**
-  - **Needs your review**, with groups **Needs you**, **Held** and **Done**;
-  - **Recent activity**.
+  - **How can I help you today?** in a serif headline;
+  - a **Chat / Overview** switch and a live-assistants badge.
+- **Chat mode:** the two-layer composer (hint *Type @ to choose an assistant*; sending opens the **chat page** with that assistant and the message), three shortcut cards (**Review drafts**, **Create an assistant**, **Verify identity**) and **Recent conversations**.
+- **Overview mode:** sample KPIs, Insights, Performance and an Activity log (labelled **Sample data**), then the real **Needs your review** (groups **Needs you**, **Held**, **Done**), **Your assistants** and **Your balance**.
+- See [RESTYLE](RESTYLE.md) for the look.
 - **Side column:**
   - **Your assistants**: purpose, *Ready* / *Paused* / *Not finished*, balance and a passport shortcut;
   - **Your balance**;
@@ -278,10 +277,10 @@ The copy in **bold** or *italics* is the proposed wording. All user-facing copy 
 
 **Sidebar** (all signed-in guided pages):
 
-1. **Profile**: the owner passport chip, opening the passport and *Sign out*.
-2. **Home**, **Ask**, **Needs review** (count), **Activity**.
+1. **Logo** at the top. The owner passport chip (opening the passport and *Sign out*) sits at the bottom, under **Settings**; a slim top toolbar carries **+ New assistant**, the review bell and an overflow menu.
+2. **Workspace**: **Home** (Chat and Overview; a conversation keeps Home highlighted) and **Needs review** (count). There is no Ask or Activity item.
 3. **Your assistants** (+ **Create**): one row per assistant with a coloured marker and status dot.
-4. **Settings**, anchored at the bottom.
+4. **Settings** and the account chip, anchored at the bottom.
 5. **Share card**: *Share Flight Watch with other businesses on Zynd* → **Preview listing**. Shown only when a ready, unpublished assistant exists.
 
 **Routes**

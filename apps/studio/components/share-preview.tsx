@@ -2,7 +2,7 @@
 
 // R7: what other businesses will see, the price, and a labelled illustration of a sale. It shows only what will be
 // public (name, publisher, what they receive, an example answer, the price): never a client record, a chat or a receipt.
-import { Share2 } from 'lucide-react';
+import { Share2 } from '@/components/icons';
 import { PassportChip, SampleBadge, SectionCard } from '@/components/ds';
 import { usePassports } from '@/components/passport-provider';
 import { PublishDialog } from '@/components/publish-dialog';
@@ -54,7 +54,7 @@ export function SharePreview({ agent, purpose, handle, mode }: { agent: Agent; p
           </dl>
         </div>
 
-        <div className="rounded-lg bg-lavender-soft p-5">
+        <div className="rounded-lg bg-muted p-5">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold">{c.earningsTitle}</h3>
             <SampleBadge />

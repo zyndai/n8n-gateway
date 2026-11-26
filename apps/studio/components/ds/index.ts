@@ -6,4 +6,3 @@ export * from './lists';
 export * from './identity';
 export * from './conversation';
 export * from './composer';
-export { Star4 } from './icons/star4';

@@ -1,40 +1,38 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import * as React from 'react';
-import { Activity, ArrowLeft, Briefcase, ClipboardCheck, Download, FileText, Home, IdCard, Inbox, Info, ListChecks, LogOut, Mail, MoreHorizontal, Network, Settings, Sparkles, SquareArrowOutUpRight, Trash2, Wallet2 } from 'lucide-react';
+import { ArrowLeft, Briefcase, ClipboardCheck, Download, FileText, Home, IdCard, Inbox, Info, LogOut, Mail, MoreHorizontal, Network, Plus, Settings, SquareArrowOutUpRight, Trash2, Wallet2 } from '@/components/icons';
+import { Overview } from '@/components/home/overview';
 import { Button } from '@/components/ui/button';
 import type { InboxItem, MentionOption } from '@/lib/contracts';
 import { ChatComposer } from '../composer';
 import { ArtifactCard, AssistantMessage, ConversationColumn, UserMessage } from '../conversation';
 import { BalancePanel } from '../identity';
-import { AssistantTile, Checklist, CreateTile, GroupedTable, ListRow, RowList, RowMark } from '../lists';
-import { FaintGrid, FloatingAIButton, PageHeader, SectionCard } from '../page';
-import { AppShell, markerFor, ProfileSelector, PromoCard, Sidebar, SidebarAssistantItem, SidebarNav, SidebarNavItem, SidebarSection } from '../shell';
+import { AssistantTile, CreateTile, GroupedTable, RowMark } from '../lists';
+import { SectionCard, SerifTitle } from '../page';
+import { AppShell, LiveBadge, markerFor, ProfileSelector, PromoCard, Sidebar, SidebarAssistantItem, SidebarNavItem, SidebarSection } from '../shell';
 import { ASSISTANTS, balancesOk, heldItem, MENTIONS, OWNER, reviewItem } from './sample-data';
 
-// Whole-page compositions from sample data: how the pieces sit together on Home and the chat page (P7, P8).
+// Whole-page compositions from sample data: how the pieces sit together on Home (Chat and Overview) and the chat page.
 const meta = { title: 'Pages/Compositions', parameters: { layout: 'fullscreen' }, globals: { viewport: { value: 'reference' } } } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function StudioSidebar({ active }: { active: 'home' | 'ask' }) {
+function StudioSidebar() {
   return (
     <Sidebar
-      top={<ProfileSelector name={OWNER.name} handle={OWNER.handle} passport="verified" menu={[{ label: 'Your passport', icon: IdCard }, { label: 'Sign out', icon: LogOut }]} />}
+      top={<span className="text-[15px] font-semibold tracking-tight">Zynd Studio</span>}
       bottom={
         <>
-          <SidebarNav>
-            <SidebarNavItem href="#settings" icon={Settings} label="Settings" />
-          </SidebarNav>
           <PromoCard title="Share Flight Watch with other businesses on Zynd" action={{ label: 'Preview listing', href: '#preview' }} />
+          <SidebarNavItem href="#settings" icon={Settings} label="Settings" />
+          <ProfileSelector name={OWNER.name} handle={OWNER.handle} passport="verified" menu={[{ label: 'Your passport', icon: IdCard }, { label: 'Sign out', icon: LogOut }]} />
         </>
       }
     >
-      <SidebarNav>
-        <SidebarNavItem href="#home" icon={Home} label="Home" active={active === 'home'} />
-        <SidebarNavItem href="#ask" icon={Sparkles} label="Ask" active={active === 'ask'} />
+      <SidebarSection title="Workspace">
+        <SidebarNavItem href="#home" icon={Home} label="Home" active />
         <SidebarNavItem href="#review" icon={Inbox} label="Needs review" count={2} />
-        <SidebarNavItem href="#activity" icon={Activity} label="Activity" />
-      </SidebarNav>
+      </SidebarSection>
       <SidebarSection title="Your assistants" action={{ label: 'Create', href: '#create' }}>
         {ASSISTANTS.map((a) => (
           <SidebarAssistantItem key={a.id} href={`#${a.id}`} name={a.name} marker={markerFor(a.id)} readiness={a.readiness} />
@@ -44,80 +42,82 @@ function StudioSidebar({ active }: { active: 'home' | 'ask' }) {
   );
 }
 
-function HomePage() {
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <AppShell
+      sidebar={<StudioSidebar />}
+      toolbarStart={
+        <Button variant="outline" size="sm">
+          <Plus /> New assistant
+        </Button>
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+function HomeOverviewPage() {
+  const review = (
+    <SectionCard icon={ClipboardCheck} title="Needs your review" id="review">
+      <GroupedTable<InboxItem>
+        groups={[
+          { id: 'open', label: 'Needs you', tone: 'needs-you', rows: [reviewItem], defaultOpen: true },
+          { id: 'held', label: 'Held', tone: 'held', rows: [heldItem], defaultOpen: false },
+          { id: 'done', label: 'Done', tone: 'done', rows: [], defaultOpen: false },
+        ]}
+        columns={[
+          { key: 'item', header: 'Item', className: 'w-[45%]', render: (r) => <><RowMark tone={r.kind === 'held' ? 'orange' : 'mint'} />{r.title}</> },
+          { key: 'assistant', header: 'Assistant', render: (r) => r.assistantName },
+          { key: 'when', header: 'When', className: 'w-24 text-right', render: () => <span className="text-pink-ink">Today</span> },
+        ]}
+        rowKey={(r) => r.id}
+        rowLabel={(r) => `Review ${r.title}`}
+        onRowClick={() => undefined}
+      />
+    </SectionCard>
+  );
+  const assistants = (
+    <SectionCard icon={Briefcase} title="Your assistants">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <CreateTile href="#create" label="Create an assistant" />
+        {ASSISTANTS.map((a) => (
+          <AssistantTile key={a.id} name={a.name} subtitle={a.subtitle} tone={markerFor(a.id)} href={`#${a.id}`} muted={a.readiness !== 'ready'} onPassport={() => undefined} passportLabel={`${a.name} passport`} />
+        ))}
+      </div>
+    </SectionCard>
+  );
+  const balance = (
+    <SectionCard icon={Wallet2} title="Your balance">
+      <BalancePanel label="Your balance" amount={balancesOk.you} onRefresh={() => undefined} />
+    </SectionCard>
+  );
+  return (
+    <Frame>
+      <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-9">
+        <div className="flex items-center justify-between">
+          <p className="text-small text-muted-foreground">Chat · Overview</p>
+          <LiveBadge count={2} />
+        </div>
+        <Overview review={review} assistants={assistants} balance={balance} />
+      </div>
+    </Frame>
+  );
+}
+
+function HomeChatPage() {
   const [value, setValue] = React.useState('');
   const [target, setTarget] = React.useState<MentionOption | null>(null);
   return (
-    <AppShell sidebar={<StudioSidebar active="home" />}>
-      <div className="relative isolate overflow-hidden px-4 pt-8 pb-24 sm:px-6 lg:px-9">
-        <FaintGrid />
-        <div className="relative flex flex-col gap-7">
-          <PageHeader
-            date="Wed, November 26"
-            greeting="Hello, Maya"
-            hero="How can I help you today?"
-            actions={[
-              { label: 'Ask an assistant', primary: true, href: '#ask' },
-              { label: 'Review drafts', href: '#review' },
-              { label: 'Create an assistant', href: '#create' },
-              { label: 'Verify identity', icon: IdCard, href: '#verify' },
-            ]}
-          />
-          <ChatComposer variant="card" options={MENTIONS} target={target} onTargetChange={setTarget} value={value} onValueChange={setValue} onSend={() => setValue('')} />
-          <div className="grid gap-7 xl:grid-cols-2">
-            <div className="flex flex-col gap-7">
-              <SectionCard icon={ClipboardCheck} title="Needs your review" id="review">
-                <GroupedTable<InboxItem>
-                  groups={[
-                    { id: 'open', label: 'Needs you', tone: 'needs-you', rows: [reviewItem], defaultOpen: true },
-                    { id: 'held', label: 'Held', tone: 'held', rows: [heldItem], defaultOpen: false },
-                    { id: 'done', label: 'Done', tone: 'done', rows: [], defaultOpen: false },
-                  ]}
-                  columns={[
-                    { key: 'item', header: 'Item', className: 'w-[45%]', render: (r) => <><RowMark tone={r.kind === 'held' ? 'orange' : 'mint'} />{r.title}</> },
-                    { key: 'assistant', header: 'Assistant', render: (r) => r.assistantName },
-                    { key: 'when', header: 'When', className: 'w-24 text-right', render: () => <span className="text-pink-ink">Today</span> },
-                  ]}
-                  rowKey={(r) => r.id}
-                  rowLabel={(r) => `Review ${r.title}`}
-                  onRowClick={() => undefined}
-                />
-              </SectionCard>
-              <SectionCard icon={Activity} title="Recent activity">
-                <RowList>
-                  <ListRow title="Flight check completed" subtitle="Flight Watch • Today 14:02" meta="$0.05" />
-                  <ListRow title="Update held: data looked old" subtitle="Flight Watch • Today 13:40" meta="Held" tone="held" />
-                  <ListRow title="Zynd identity verified" subtitle="Your passport • Today 13:12" meta="Verified" tone="ok" />
-                </RowList>
-              </SectionCard>
-            </div>
-            <div className="flex flex-col gap-7">
-              <SectionCard icon={Briefcase} title="Your assistants">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <CreateTile href="#create" label="Create an assistant" />
-                  {ASSISTANTS.map((a) => (
-                    <AssistantTile key={a.id} name={a.name} subtitle={a.subtitle} tone={markerFor(a.id)} href={`#${a.id}`} muted={a.readiness !== 'ready'} onPassport={() => undefined} passportLabel={`${a.name} passport`} />
-                  ))}
-                </div>
-              </SectionCard>
-              <SectionCard icon={Wallet2} title="Your balance">
-                <BalancePanel label="Your balance" amount={balancesOk.you} onRefresh={() => undefined} />
-              </SectionCard>
-              <SectionCard icon={ListChecks} title="Next steps">
-                <Checklist
-                  items={[
-                    { label: 'Verify your passport', done: true },
-                    { label: 'Try your first assistant', done: true },
-                    { label: 'Review a draft', done: false, href: '#review' },
-                  ]}
-                />
-              </SectionCard>
-            </div>
-          </div>
+    <Frame>
+      <div className="mx-auto flex max-w-[var(--chat-column)] flex-col gap-8 px-4 pt-20 pb-10">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <p className="text-body text-muted-foreground">Hello, Maya</p>
+          <SerifTitle>How can I help you today?</SerifTitle>
         </div>
-        <FloatingAIButton href="#ask" />
+        <ChatComposer variant="home" options={MENTIONS} target={target} onTargetChange={setTarget} value={value} onValueChange={setValue} onSend={() => setValue('')} />
       </div>
-    </AppShell>
+    </Frame>
   );
 }
 
@@ -125,7 +125,7 @@ function ChatPage() {
   const [value, setValue] = React.useState('');
   const [target, setTarget] = React.useState<MentionOption | null>(MENTIONS[0] ?? null);
   return (
-    <AppShell sidebar={<StudioSidebar active="ask" />}>
+    <Frame>
       <div className="relative min-h-dvh px-4 sm:px-6 lg:px-9">
         <div className="flex items-center gap-2 pt-6">
           <Button variant="ghost" size="icon-sm" aria-label="Back to Home">
@@ -170,12 +170,13 @@ function ChatPage() {
           </div>
         </div>
       </div>
-    </AppShell>
+    </Frame>
   );
 }
 
-export const HomeDesktop: Story = { render: () => <HomePage /> };
-export const HomeLaptop: Story = { render: () => <HomePage />, globals: { viewport: { value: 'tablet' } } };
-export const HomePhone: Story = { render: () => <HomePage />, globals: { viewport: { value: 'phone' } } };
+export const HomeChatDesktop: Story = { render: () => <HomeChatPage /> };
+export const HomeOverviewDesktop: Story = { render: () => <HomeOverviewPage /> };
+export const HomeOverviewLaptop: Story = { render: () => <HomeOverviewPage />, globals: { viewport: { value: 'tablet' } } };
+export const HomeOverviewPhone: Story = { render: () => <HomeOverviewPage />, globals: { viewport: { value: 'phone' } } };
 export const ChatDesktop: Story = { render: () => <ChatPage /> };
 export const ChatPhone: Story = { render: () => <ChatPage />, globals: { viewport: { value: 'phone' } } };

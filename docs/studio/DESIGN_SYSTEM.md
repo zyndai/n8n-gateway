@@ -1,5 +1,7 @@
 # Zynd Studio — Design system
 
+> **Restyle (26 November 2026):** the colour, gradient, radii, shell and icon sections below describe the earlier lavender look. The current look is in [RESTYLE.md](RESTYLE.md): neutral canvas, black primary buttons, violet/cyan/gold only for charts and markers, no gradients, 10px controls and 14px cards, Hugeicons via `components/icons.tsx`, Instrument Serif for the Home headline, a top toolbar, and Chat / Overview modes on Home.
+
 26 November 2026 · for [PRD.md](PRD.md) and [DESIGN.md](DESIGN.md)
 Code: `apps/studio/app/globals.css` (tokens) · `apps/studio/components/ui/*` (shadcn/ui, customised) · `apps/studio/components/ds/*` (Studio components) · Storybook: `npm run storybook -w apps/studio`
 

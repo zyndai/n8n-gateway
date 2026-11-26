@@ -1,4 +1,4 @@
-import { Bot, User } from 'lucide-react';
+import { Bot, User } from '@/components/icons';
 import { copy } from '@/lib/copy';
 import { formatUsd, timeAgo } from '@/lib/format';
 import type { ActivityItem } from '@/lib/types';

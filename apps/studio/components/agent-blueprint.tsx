@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Bot, Brain, Check, Database, Globe, Inbox, Loader2, MessageSquare, Network, Send } from 'lucide-react';
+import { AlertCircle, Bot, Brain, Check, Database, Globe, Inbox, Loader2, MessageSquare, Network, Send } from '@/components/icons';
 import type { Activity, Part, PartKind, PartState } from '@/lib/builder/events';
 import { copy } from '@/lib/copy';
 import { formatUsd } from '@/lib/format';

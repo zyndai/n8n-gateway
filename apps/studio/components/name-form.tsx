@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -87,7 +87,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
           <p className="text-[1.0625rem] font-medium">{c.claimedAs(name.trim() || handle, handle)}</p>
         </div>
         <Button
-          variant="gradient"
+          variant="default"
           size="lg"
           onClick={() => {
             router.replace('/home');
@@ -131,7 +131,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
         <p className="text-sm text-muted-foreground">{c.body}</p>
       </div>
       {finishing && handle ? (
-        <p role="status" className="rounded-lg bg-lavender-soft px-3 py-2 text-sm text-primary-strong">
+        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
           {c.finishing(handle)}
         </p>
       ) : (
@@ -148,7 +148,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
           {error}
         </p>
       ) : null}
-      <Button type="submit" variant="gradient" size="lg" className="w-full" disabled={!finishing && !name.trim()}>
+      <Button type="submit" variant="default" size="lg" className="w-full" disabled={!finishing && !name.trim()}>
         {finishing || error ? c.tryAgain : c.continue}
       </Button>
     </form>

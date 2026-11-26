@@ -44,6 +44,8 @@ export interface ChatTurn {
   receipts?: SourceReceipt[];
   /** R6: the review item this answer created, if any. */
   inboxItemId?: string;
+  /** When the turn was added (ISO). Older saved threads have none. */
+  at?: string;
   /** The answer could not be produced: shown with Try again. */
   failed?: boolean;
 }

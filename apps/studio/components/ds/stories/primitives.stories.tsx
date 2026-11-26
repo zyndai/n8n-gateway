@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { Bell, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import * as React from 'react';
+import { Bell, Loader2, Plus, Trash2 } from '@/components/icons';
+import { SegmentedControl } from '@/components/ui/segmented';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,15 +15,11 @@ type Story = StoryObj<typeof meta>;
 export const ButtonVariants: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-3">
-      <Button variant="gradient">
-        <Sparkles /> Ask an assistant
-      </Button>
-      <Button variant="outline-gradient">Review drafts</Button>
       <Button>Publish</Button>
-      <Button variant="soft">
-        <Plus /> Create
+      <Button variant="outline">
+        <Plus /> New assistant
       </Button>
-      <Button variant="outline">Cancel</Button>
+      <Button variant="secondary">Review drafts</Button>
       <Button variant="ghost">Skip</Button>
       <Button variant="destructive">
         <Trash2 /> Delete
@@ -51,8 +49,8 @@ export const ButtonSizesAndStates: Story = {
         <Button disabled>
           <Loader2 className="animate-spin" /> Saving
         </Button>
-        <Button variant="gradient" disabled>
-          <Sparkles /> Ask an assistant
+        <Button variant="outline" disabled>
+          <Plus /> New assistant
         </Button>
       </div>
     </div>
@@ -72,9 +70,7 @@ export const Badges: Story = {
         <Badge variant="live">Live</Badge>
         <Badge variant="draft">Draft</Badge>
         <Badge variant="paused">Paused</Badge>
-        <Badge variant="sample">
-          <Sparkles /> Sample
-        </Badge>
+        <Badge variant="sample">Sample data</Badge>
         <Badge variant="count">3</Badge>
         <Badge variant="secondary">@Flight Watch</Badge>
       </div>
@@ -101,3 +97,16 @@ export const Inputs: Story = {
     </div>
   ),
 };
+
+function SegmentedDemo() {
+  const [view, setView] = React.useState<'chat' | 'overview'>('chat');
+  const [range, setRange] = React.useState<7 | 30 | 90>(30);
+  return (
+    <div className="flex flex-col gap-4">
+      <SegmentedControl kind="tabs" label="Home view" value={view} onChange={setView} options={[{ value: 'chat', label: 'Chat' }, { value: 'overview', label: 'Overview' }]} />
+      <SegmentedControl label="Date range" value={range} onChange={setRange} options={[{ value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' }]} />
+    </div>
+  );
+}
+
+export const Segmented: Story = { render: () => <SegmentedDemo /> };

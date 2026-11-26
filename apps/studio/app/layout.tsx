@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
+import '@fontsource/instrument-serif/400.css';
 import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import { copy } from '@/lib/copy';
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   icons: { icon: '/zynd.svg' },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffffff' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fdfdfd' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

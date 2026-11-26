@@ -1,8 +1,10 @@
 'use client';
 
-import { Activity, ClipboardCheck, Home, LogOut, MessageSquare, Settings, ShieldCheck } from 'lucide-react';
+import { ClipboardCheck, Home, Settings } from '@/components/icons';
 import { usePathname } from 'next/navigation';
-import { PromoCard, ProfileSelector, Sidebar, SidebarAssistantItem, SidebarNav, SidebarNavItem, SidebarSection, markerFor } from '@/components/ds';
+import { PromoCard, ProfileSelector, Sidebar, SidebarAssistantItem, SidebarNavItem, SidebarSection, markerFor } from '@/components/ds';
+import { useAccountMenu } from '@/components/account-menu';
+import { Logo } from '@/components/logo';
 import { usePassports } from '@/components/passport-provider';
 import type { Readiness } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
@@ -13,7 +15,7 @@ export interface SidebarAssistant {
   readiness: Readiness;
 }
 
-/** The guided app's sidebar (PRD §5): who you are, the four places, your assistants, settings and the share card. */
+/** The guided app's sidebar (PRD §5): the logo, the workspace, your assistants, then the share card, settings and your account. */
 export function AppSidebar({
   viewer,
   assistants,
@@ -29,37 +31,27 @@ export function AppSidebar({
   preview: boolean;
 }) {
   const path = usePathname();
-  const { ownerState, openOwner } = usePassports();
+  const { ownerState } = usePassports();
+  const menu = useAccountMenu(preview);
   const is = (href: string) => path === href || path.startsWith(`${href}/`);
   const n = copy.shell.nav;
 
   return (
     <Sidebar
-      top={
-        <ProfileSelector
-          name={viewer.name}
-          handle={viewer.handle}
-          passport={ownerState}
-          menu={[
-            { label: copy.shell.yourPassport, icon: ShieldCheck, onSelect: openOwner },
-            { label: copy.shell.settings, icon: Settings, href: '/settings' },
-            ...(preview ? [] : [{ label: copy.shell.signOut, icon: LogOut, destructive: true, onSelect: () => signOut() }]),
-          ]}
-        />
-      }
+      top={<Logo />}
       bottom={
         <>
           {promo ? <PromoCard title={copy.shell.share.title(promo.name)} action={{ label: copy.shell.share.action, href: `/agents/${promo.id}?tab=overview#listing` }} /> : null}
           <SidebarNavItem href="/settings" icon={Settings} label={copy.shell.settings} active={is('/settings')} />
+          <ProfileSelector name={viewer.name} handle={viewer.handle} passport={ownerState} menu={menu} />
         </>
       }
     >
-      <SidebarNav>
-        <SidebarNavItem href="/home" icon={Home} label={n.home} active={path === '/home'} />
-        <SidebarNavItem href="/chat" icon={MessageSquare} label={n.ask} active={is('/chat')} />
+      <SidebarSection title={copy.shell.workspace}>
+        {/* Ask lives on Home: a conversation (/chat/…) keeps Home highlighted. */}
+        <SidebarNavItem href="/home" icon={Home} label={n.home} active={path === '/home' || is('/chat')} />
         <SidebarNavItem href="/review" icon={ClipboardCheck} label={n.review} active={is('/review')} count={needsReview} />
-        <SidebarNavItem href="/activity" icon={Activity} label={n.activity} active={is('/activity')} />
-      </SidebarNav>
+      </SidebarSection>
       <SidebarSection title={copy.shell.assistants} action={{ label: copy.shell.create, href: '/agents/new' }}>
         {assistants.length === 0 ? (
           <p className="px-3 py-1 text-small text-muted-foreground">{copy.shell.noAssistants}</p>
@@ -69,13 +61,4 @@ export function AppSidebar({
       </SidebarSection>
     </Sidebar>
   );
-}
-
-/** Signing out is a form post (the route clears both cookies and redirects). */
-function signOut(): void {
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = '/auth/sign-out';
-  document.body.append(form);
-  form.submit();
 }

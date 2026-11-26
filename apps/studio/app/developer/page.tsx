@@ -1,4 +1,4 @@
-import { ExternalLink, FlaskConical } from 'lucide-react';
+import { ExternalLink, FlaskConical } from '@/components/icons';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { OnboardingFrame } from '@/components/onboarding-frame';

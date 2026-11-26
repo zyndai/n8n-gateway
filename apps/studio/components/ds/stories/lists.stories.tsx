@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { Activity, Briefcase, ClipboardCheck, ListChecks } from 'lucide-react';
+import { Activity, Briefcase, ClipboardCheck } from '@/components/icons';
 import type { InboxItem } from '@/lib/contracts';
-import { AssistantTile, Checklist, CreateTile, GroupedTable, ListRow, RowList, RowMark } from '../lists';
+import { AssistantTile, CreateTile, GroupedTable, ListRow, RowList, RowMark } from '../lists';
 import { SectionCard } from '../page';
 import { markerFor } from '../shell';
 import { ASSISTANTS, heldItem, reviewItem } from './sample-data';
@@ -61,27 +61,8 @@ export const Assistants: Story = {
           {ASSISTANTS.map((a) => (
             <AssistantTile key={a.id} name={a.name} subtitle={a.subtitle} tone={markerFor(a.id)} href={`#${a.id}`} muted={a.readiness !== 'ready'} onPassport={() => undefined} passportLabel={`${a.name} passport`} />
           ))}
-          <AssistantTile name="A very long assistant name that needs to wrap or truncate nicely" subtitle="Ready • $12.50 · checks every morning and drafts a summary for the team" tone="teal" href="#long" />
+          <AssistantTile name="A very long assistant name that needs to wrap or truncate nicely" subtitle="Ready • $12.50 · checks every morning and drafts a summary for the team" tone="gold" href="#long" />
         </div>
-      </SectionCard>
-    </div>
-  ),
-};
-
-export const NextSteps: Story = {
-  render: () => (
-    <div className="grid max-w-3xl gap-6 md:grid-cols-2">
-      <SectionCard icon={ListChecks} title="Next steps">
-        <Checklist
-          items={[
-            { label: 'Verify your passport', done: true },
-            { label: 'Try your first assistant', done: false, href: '#ask' },
-            { label: 'Review a draft', done: false, href: '#review' },
-          ]}
-        />
-      </SectionCard>
-      <SectionCard icon={ListChecks} title="Next steps (all done)">
-        <Checklist items={[{ label: 'Verify your passport', done: true }, { label: 'Try your first assistant', done: true }]} />
       </SectionCard>
     </div>
   ),

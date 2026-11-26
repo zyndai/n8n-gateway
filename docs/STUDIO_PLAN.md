@@ -11,6 +11,7 @@ This is a **simple MVP for a partnership demo**. The partnership decides whether
 | [LLD › Dashboard → Gateway internal API](LLD.md#dashboard--gateway-internal-api-g9) | The `/internal/v1` routes Studio calls (listings, API keys, wallet, tasks, analytics) |
 | [N8N_API](N8N_API.md) | The `/n8n/v1` contract the Zynd nodes use, including paying from an agent's own wallet |
 | [MILESTONES](MILESTONES.md) | The Gateway and n8n package work this builds on |
+| [studio/RESTYLE](studio/RESTYLE.md) | The neutral restyle and the Home Chat / Overview modes (built 26 November 2026, uncommitted; live-session check pending) |
 
 ---
 

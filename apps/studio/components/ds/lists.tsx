@@ -1,15 +1,14 @@
 'use client';
 
-// Lists and tiles for Home (DESIGN_SYSTEM §4.2): the grouped review table, activity rows, assistant tiles, next steps.
+// Lists and tiles for Home (DESIGN_SYSTEM §4.2): the grouped review table, activity rows and assistant tiles.
 import Link from 'next/link';
 import * as React from 'react';
-import { Check, ChevronRight, IdCard, Plus } from 'lucide-react';
+import { Bot, ChevronRight, IdCard, Plus } from '@/components/icons';
 import { Badge, badgeVariants } from '@/components/ui/badge';
 import type { VariantProps } from 'class-variance-authority';
 import { copy } from '@/lib/copy';
 import { cn } from '@/lib/utils';
-import { Star4 } from './icons/star4';
-import type { MarkerTone } from './shell';
+import { markerSoft, type MarkerTone } from './shell';
 
 // ------------------------------------------------------------------------------------------------ GroupedTable
 
@@ -90,7 +89,7 @@ function Group<Row>({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-10 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronRight className={cn('size-4 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
         <Badge variant={group.tone} shape="label">
@@ -112,7 +111,7 @@ function Group<Row>({
             </thead>
             <tbody>
               {group.rows.map((row) => (
-                <tr key={rowKey(row)} className="relative border-t border-border transition-colors hover:bg-lavender-softer">
+                <tr key={rowKey(row)} className="relative border-t border-border transition-colors hover:bg-track">
                   {columns.map((c, i) => (
                     <td key={c.key} className={cn('px-2 py-3 align-middle', c.className)}>
                       {i === 0 ? <RowAction row={row} label={rowLabel(row)} onRowClick={onRowClick} rowHref={rowHref}>{c.render(row)}</RowAction> : c.render(row)}
@@ -184,13 +183,13 @@ export function ListRow({
   const cls = 'flex items-center gap-4 py-3.5';
   if (href)
     return (
-      <Link href={href} className={cn(cls, '-mx-2 rounded-md px-2 outline-none hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring')}>
+      <Link href={href} className={cn(cls, '-mx-2 rounded-md px-2 outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring')}>
         {body}
       </Link>
     );
   if (onClick)
     return (
-      <button type="button" onClick={onClick} className={cn(cls, '-mx-2 w-[calc(100%+1rem)] rounded-md px-2 text-left outline-none hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring')}>
+      <button type="button" onClick={onClick} className={cn(cls, '-mx-2 w-[calc(100%+1rem)] rounded-md px-2 text-left outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring')}>
         {body}
       </button>
     );
@@ -203,12 +202,6 @@ export function RowList({ children }: { children: React.ReactNode }) {
 }
 
 // ------------------------------------------------------------------------------------------------ Tiles
-
-const tileTone: Record<MarkerTone, string> = {
-  purple: 'bg-lavender-soft text-primary',
-  indigo: 'bg-indigo-soft text-indigo',
-  teal: 'bg-teal-soft text-teal',
-};
 
 /** An assistant on Home: pastel star tile, name, status line; the tile opens it, a small button opens its passport. */
 export function AssistantTile({
@@ -229,9 +222,9 @@ export function AssistantTile({
   muted?: boolean;
 }) {
   return (
-    <div className="group relative flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-lavender-softer">
-      <span className={cn('inline-flex size-12 shrink-0 items-center justify-center rounded-[14px]', tileTone[tone], muted && 'opacity-50')} aria-hidden>
-        <Star4 className="size-5" />
+    <div className="group relative flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-track">
+      <span className={cn('inline-flex size-11 shrink-0 items-center justify-center rounded-lg', markerSoft[tone], muted && 'opacity-50')} aria-hidden>
+        <Bot className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
         <Link href={href} className="block truncate text-[0.9375rem] font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
@@ -245,7 +238,7 @@ export function AssistantTile({
           onClick={onPassport}
           aria-label={passportLabel ?? copy.ds.passport.evidence}
           title={passportLabel}
-          className="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <IdCard className="size-4" />
         </button>
@@ -257,64 +250,11 @@ export function AssistantTile({
 /** The dashed "Create an assistant" tile. */
 export function CreateTile({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="group flex items-center gap-3 rounded-lg p-2 outline-none transition-colors hover:bg-lavender-softer focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-[14px] border-[1.5px] border-dashed border-[#cfcfe0] text-muted-foreground transition-colors group-hover:border-primary group-hover:text-primary" aria-hidden>
+    <Link href={href} className="group flex items-center gap-3 rounded-lg p-2 outline-none transition-colors hover:bg-track focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-foreground/25 text-muted-foreground transition-colors group-hover:border-foreground group-hover:text-foreground" aria-hidden>
         <Plus className="size-5" />
       </span>
       <span className="text-[0.9375rem] font-semibold">{label}</span>
     </Link>
-  );
-}
-
-// ------------------------------------------------------------------------------------------------ ChecklistCard
-
-export interface ChecklistItem {
-  label: string;
-  done: boolean;
-  href?: string;
-  onClick?: () => void;
-}
-
-/** Next steps, ticked from real state. When everything is done it says so in one line. */
-export function Checklist({ items }: { items: ChecklistItem[] }) {
-  if (items.every((i) => i.done)) return <p className="flex items-center gap-2 text-sm text-mint-ink"><Check className="size-4" aria-hidden />{copy.ds.allSet}</p>;
-  return (
-    <ol className="divide-y divide-border">
-      {items.map((i) => {
-        const mark = (
-          <span
-            aria-hidden
-            className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-full border', i.done ? 'border-mint bg-mint text-white' : 'border-[#cfcfe0] text-transparent')}
-          >
-            <Check className="size-3.5" strokeWidth={3} />
-          </span>
-        );
-        const text = <span className={cn('flex-1 text-sm', i.done && 'text-muted-foreground line-through decoration-muted-foreground/40')}>{i.label}</span>;
-        const cls = 'flex items-center gap-3 py-3';
-        return (
-          <li key={i.label}>
-            {i.done ? <span className="sr-only">{copy.ds.done}: </span> : null}
-            {!i.done && i.href ? (
-              <Link href={i.href} className={cn(cls, 'rounded-md outline-none hover:text-primary-strong focus-visible:ring-2 focus-visible:ring-ring')}>
-                {mark}
-                {text}
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-              </Link>
-            ) : !i.done && i.onClick ? (
-              <button type="button" onClick={i.onClick} className={cn(cls, 'w-full rounded-md text-left outline-none hover:text-primary-strong focus-visible:ring-2 focus-visible:ring-ring')}>
-                {mark}
-                {text}
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-              </button>
-            ) : (
-              <div className={cls}>
-                {mark}
-                {text}
-              </div>
-            )}
-          </li>
-        );
-      })}
-    </ol>
   );
 }

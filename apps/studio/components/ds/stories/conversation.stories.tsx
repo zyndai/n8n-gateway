@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import * as React from 'react';
-import { Download, FileText, Info, Mail, MoreHorizontal, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
+import { Download, FileText, Info, Mail, MoreHorizontal, SquareArrowOutUpRight, Trash2 } from '@/components/icons';
 import type { MentionOption } from '@/lib/contracts';
 import { ChatComposer } from '../composer';
 import { ArtifactCard, AssistantMessage, ConversationColumn, UserMessage } from '../conversation';
@@ -60,7 +60,7 @@ export const Thinking: Story = {
   render: () => (
     <ConversationColumn className="pb-8">
       <UserMessage name={OWNER.name} text={QUESTION} />
-      <AssistantMessage name="Flight Watch" status="thinking" step="Checking flight status…" />
+      <AssistantMessage name="Flight Watch" status="thinking" />
     </ConversationColumn>
   ),
 };
@@ -91,7 +91,7 @@ export const Artifacts: Story = {
   ),
 };
 
-function ComposerDemo({ options, initialTarget = null, variant = 'page' as const }: { options: MentionOption[]; initialTarget?: MentionOption | null; variant?: 'page' | 'card' }) {
+function ComposerDemo({ options, initialTarget = null, variant = 'page' as const }: { options: MentionOption[]; initialTarget?: MentionOption | null; variant?: 'page' | 'home' }) {
   const [value, setValue] = React.useState('');
   const [target, setTarget] = React.useState<MentionOption | null>(initialTarget);
   const [sent, setSent] = React.useState<string | null>(null);
@@ -119,4 +119,4 @@ function ComposerDemo({ options, initialTarget = null, variant = 'page' as const
 export const Composer: Story = { render: () => <ComposerDemo options={MENTIONS} /> };
 export const ComposerWithTarget: Story = { render: () => <ComposerDemo options={MENTIONS} initialTarget={MENTIONS[0] ?? null} /> };
 export const ComposerDuplicateNames: Story = { render: () => <ComposerDemo options={MENTIONS_DUPLICATE} /> };
-export const ComposerCard: Story = { render: () => <ComposerDemo options={MENTIONS} variant="card" /> };
+export const ComposerHome: Story = { render: () => <ComposerDemo options={MENTIONS} variant="home" /> };

@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/ds';
 import { AppSidebar } from '@/components/app-sidebar';
+import { ToolbarEnd, ToolbarStart } from '@/components/app-toolbar';
 import { PassportProvider } from '@/components/passport-provider';
 import { copy } from '@/lib/copy';
 import { listAgents } from '@/lib/data';
@@ -26,6 +27,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       preview={preview}
     >
       <AppShell
+        toolbarStart={<ToolbarStart />}
+        toolbarEnd={<ToolbarEnd needsReview={store.inbox.countOpen(session.uid)} handle={session.handle} preview={preview} />}
+        banner={preview ? <div className="bg-track py-1 text-center text-xs text-foreground">{copy.preview.banner}</div> : null}
         sidebar={
           <AppSidebar
             viewer={{ name: session.name || session.handle, handle: session.handle }}
@@ -36,7 +40,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           />
         }
       >
-        {preview ? <div className="bg-lavender-soft py-1 text-center text-xs text-primary-strong">{copy.preview.banner}</div> : null}
         {children}
       </AppShell>
     </PassportProvider>

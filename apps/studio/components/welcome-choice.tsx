@@ -1,6 +1,6 @@
 'use client';
 
-import { Code2, Loader2, Sparkles } from 'lucide-react';
+import { Bot, Code2, Loader2 } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -45,8 +45,8 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
     }
   }
 
-  const cards: { id: Experience; icon: typeof Sparkles; title: string; body: string }[] = [
-    { id: 'guided', icon: Sparkles, title: c.guided.title, body: c.guided.body },
+  const cards: { id: Experience; icon: typeof Bot; title: string; body: string }[] = [
+    { id: 'guided', icon: Bot, title: c.guided.title, body: c.guided.body },
     { id: 'developer', icon: Code2, title: c.developer.title, body: c.developer.body },
   ];
 
@@ -59,14 +59,14 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
       <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label={c.title}>
         {cards.map(({ id, icon: Icon, title, body }) => (
           <div key={id} className={cn('flex flex-col gap-4 rounded-card border border-border bg-card p-6 shadow-hairline transition-shadow hover:shadow-card-hover', busy === id && 'border-primary')}>
-            <span className="inline-flex size-11 items-center justify-center rounded-[14px] bg-lavender-soft text-primary" aria-hidden>
+            <span className="inline-flex size-11 items-center justify-center rounded-[14px] bg-muted text-primary" aria-hidden>
               <Icon className="size-5" />
             </span>
             <div className="flex-1 space-y-1">
               <h2 className="text-title">{title}</h2>
               <p className="text-sm text-muted-foreground">{body}</p>
             </div>
-            <Button variant={id === 'guided' ? 'gradient' : 'outline'} disabled={busy !== null} onClick={() => void choose(id)} aria-label={`${c.choose}: ${title}`}>
+            <Button variant={id === 'guided' ? 'default' : 'outline'} disabled={busy !== null} onClick={() => void choose(id)} aria-label={`${c.choose}: ${title}`}>
               {busy === id ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
               {busy === id ? c.working : c.choose}
             </Button>

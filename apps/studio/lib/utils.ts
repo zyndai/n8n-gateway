@@ -8,7 +8,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       text: ['display', 'hero', 'chat-user', 'doc-title', 'title', 'chat-assistant', 'body', 'small', 'micro'],
       radius: ['card'],
-      shadow: ['hairline', 'card-hover', 'composer', 'pill', 'glow-ai'],
+      shadow: ['hairline', 'card-hover', 'composer', 'raised'],
     },
   },
 });

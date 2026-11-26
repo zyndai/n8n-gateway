@@ -2,7 +2,7 @@
 
 // A source receipt in the words of a person (PRD R4, DESIGN §8): who signed it, when, what it cost and whose balance
 // paid. Only the allow-listed fields ever reach the browser, so there is nothing technical to show here.
-import { BadgeCheck, CircleAlert, ClockAlert } from 'lucide-react';
+import { BadgeCheck, CircleAlert, ClockAlert } from '@/components/icons';
 import type { SourceReceipt } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
 import { formatUsd, timeAgo } from '@/lib/format';

@@ -20,21 +20,20 @@ export function HomeComposer({ assistants }: { assistants: MentionSource[] }) {
   const [target, setTarget] = useState<MentionOption | null>(null);
 
   return (
-    <div className="space-y-2">
+    <div>
       <ChatComposer
-        variant="card"
+        variant="home"
         options={options}
         target={target}
         onTargetChange={setTarget}
         value={value}
         onValueChange={setValue}
-        placeholder={copy.home.composerHint}
+        placeholder={copy.home.composerLabel}
         onSend={(text, to) => {
           savePendingAsk({ assistantId: to.id, message: text, key: newKey() });
           router.push(`/chat/${encodeURIComponent(to.id)}`);
         }}
       />
-      <p className="px-2 text-small text-muted-foreground">{copy.home.composerHint}</p>
     </div>
   );
 }
