@@ -31,6 +31,15 @@ export interface CallAgentRequest {
   input: unknown;
   /** USD ceiling for this call. Defaults to X402_DEFAULT_MAX_PAYMENT_USD. 6 decimals max. */
   maxPaymentUsd?: string | number;
+  /** Pay from this listing's wallet instead of the developer wallet. */
+  payFromListingId?: string;
+  /**
+   * Hire only if the agent's passport verifies (checked before anything is sent or paid). A failing or uncheckable
+   * passport answers 403 `AGENT_REFUSED` with `details.reason`: `passport_failed`, `passport_unavailable` or `card_unreadable`.
+   * Studio-managed API keys also enforce the account's hire policy regardless of this flag, with reasons
+   * `below_trust` and `trust_unavailable`.
+   */
+  requireVerified?: boolean;
 }
 
 /** Response of POST /agents/:id/tasks and GET /tasks/:id  (permission: call). */

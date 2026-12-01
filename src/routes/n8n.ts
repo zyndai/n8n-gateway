@@ -91,7 +91,7 @@ export function createN8nRouter(deps: N8nDeps): Router {
   router.post('/agents/:id/tasks', requirePermission('call'), async (req, res) => {
     const body = obj(req.body);
     if (!('input' in body)) throw new ApiError('BAD_REQUEST', 'input is required');
-    res.json(await deps.caller().call(apiKeyOf(req), param(req, 'id'), { input: body.input, maxPaymentUsd: body.maxPaymentUsd as string | number | undefined, payFromListingId: body.payFromListingId }));
+    res.json(await deps.caller().call(apiKeyOf(req), param(req, 'id'), { input: body.input, maxPaymentUsd: body.maxPaymentUsd as string | number | undefined, payFromListingId: body.payFromListingId, requireVerified: body.requireVerified }));
   });
 
   // M2.15

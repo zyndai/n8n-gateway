@@ -14,11 +14,13 @@ import type { ApiKeyStoreLike } from './ApiKeyStore.js';
 import { deriveInput } from './A2AHandler.js';
 import type { AgentDnsClient } from './AgentDnsClient.js';
 import { AgentDnsError } from './AgentDnsClient.js';
+import type { IdentityProof, IdentityResult } from './IdentityProof.js';
 import type { Ed25519Keypair, IdentityService } from './IdentityService.js';
 import type { ListingStoreLike } from './ListingStore.js';
 import { atomicToMicroUsd, formatUsd, parseUsd } from './money.js';
 import type { PaymentProcessor } from './PaymentProcessor.js';
 import { logPayment, reasonFromBody, usd, type PaymentLogger } from './paymentLog.js';
+import type { StudioHirePolicy } from './StudioHirePolicy.js';
 import type { TaskRow, TaskStoreLike } from './TaskStore.js';
 import { signZyndAuth, type A2AMessage } from './zyndAuth.js';
 
@@ -34,6 +36,9 @@ export interface AgentCallerDeps {
   apiKeys: Pick<ApiKeyStoreLike, 'reserveSpend' | 'refundSpend'>;
   /** Used when the caller sends no `maxPaymentUsd`. */
   defaultMaxPaymentUsd: string;
+  /** Checks an agent's passport from its public card (C20). Without it, a call that requires a verified agent is refused. */
+  verifier?: Pick<IdentityProof, 'verifyEntity'>;
+  studioHirePolicy?: Pick<StudioHirePolicy, 'check'>;
   fetch?: typeof fetch;
   pollIntervalMs?: number;
   timeoutMs?: number;
@@ -55,7 +60,16 @@ export interface CallInput {
   maxPaymentUsd?: unknown;
   /** Pay from this listing's wallet (one of the caller's) instead of the developer wallet. Auth is still the developer's. */
   payFromListingId?: unknown;
+  /**
+   * C20: hire only if the agent's passport verifies, checked before anything is sent or paid. A passport that fails, or
+   * that cannot be checked, is refused (`AGENT_REFUSED`): a call that asked for the check never goes ahead unchecked.
+   */
+  requireVerified?: unknown;
 }
+
+/** The largest card the Gateway reads while checking a passport. */
+const CARD_MAX_BYTES = 200_000;
+const CARD_TIMEOUT_MS = 5_000;
 
 interface RpcReply {
   status: number;
@@ -97,6 +111,7 @@ export class AgentCaller {
   async call(key: AuthedApiKey, targetEntityId: string, req: CallInput): Promise<OutboundResult> {
     const maxMicro = parseUsd((req.maxPaymentUsd ?? this.deps.defaultMaxPaymentUsd) as string | number, 'maxPaymentUsd');
     const payFrom = await this.payingListing(key.developerId, req.payFromListingId);
+    if (req.requireVerified !== undefined && typeof req.requireVerified !== 'boolean') throw new ApiError('BAD_REQUEST', 'requireVerified must be true or false');
 
     let entity;
     try {
@@ -107,6 +122,17 @@ export class AgentCaller {
     }
     if (!entity) throw new ApiError('NOT_FOUND', 'Agent not found');
     const endpoint = a2aEndpoint(entity.entity_url);
+    // C20: before a task exists, before the agent hears anything, before a cent is reserved.
+    if (req.requireVerified === true) await this.assertVerified(targetEntityId, entity.entity_url);
+    if (key.studioManaged) {
+      const decision = await this.deps.studioHirePolicy?.check(key.developerId, targetEntityId);
+      if (decision !== 'allowed') {
+        const below = decision === 'below_trust';
+        const reason = below ? decision : 'trust_unavailable';
+        const why = below ? 'its trust score was below your rule' : 'your trust rule could not be checked';
+        throw new ApiError('AGENT_REFUSED', `Not hired and nothing was paid: ${why}`, { reason, entityId: targetEntityId });
+      }
+    }
 
     const task = await this.deps.tasks.create({ developerId: key.developerId, apiKeyId: key.id, direction: 'OUTBOUND', input: req.input ?? null });
     const deadline = Date.now() + (this.deps.timeoutMs ?? 300_000);
@@ -194,6 +220,45 @@ export class AgentCaller {
       if (err instanceof ApiError && err.code === 'TASK_TIMEOUT') await fail('TIMEOUT', err.message);
       else await fail('FAILED', err instanceof ApiError ? err.message : 'Call failed');
       throw err;
+    }
+  }
+
+  /**
+   * Refuses unless the agent's passport verifies. The card is read from the address the registry lists for the agent
+   * (same host the call would go to), then every check ties it back to the registry (IdentityProof.verifyEntity).
+   */
+  private async assertVerified(entityId: string, entityUrl: string | undefined): Promise<void> {
+    const refuse = (reason: string, why: string, extra: Record<string, unknown> = {}): never => {
+      throw new ApiError('AGENT_REFUSED', `Not hired and nothing was paid: ${why}`, { reason, entityId, ...extra });
+    };
+    if (!this.deps.verifier) throw new ApiError('GATEWAY_UNAVAILABLE', 'Passport checks are not configured on this Gateway, so this agent was not hired');
+    const card = await this.readCard(entityUrl);
+    if (!card) return refuse('card_unreadable', 'its passport could not be read');
+    let result: IdentityResult;
+    try {
+      result = await this.deps.verifier.verifyEntity(entityId, card);
+    } catch {
+      return refuse('passport_unavailable', 'its passport could not be checked just now');
+    }
+    if (result.status === 'verified') return;
+    if (result.status === 'unavailable') return refuse('passport_unavailable', 'its passport could not be checked just now');
+    return refuse('passport_failed', 'its passport did not verify', { failedChecks: result.checks.filter((c) => !c.ok).map((c) => c.name), ...(result.reason ? { why: result.reason } : {}) });
+  }
+
+  /** The agent's public card, or null when it cannot be read. http(s) only, no redirects, small and quick. */
+  private async readCard(entityUrl: string | undefined): Promise<Record<string, unknown> | null> {
+    try {
+      const base = new URL(entityUrl ?? '');
+      if ((base.protocol !== 'https:' && base.protocol !== 'http:') || base.username || base.password) return null;
+      const url = new URL('.well-known/agent-card.json', base.href.endsWith('/') ? base.href : `${base.href}/`);
+      const res = await this.fetchImpl(url, { redirect: 'error', signal: AbortSignal.timeout(CARD_TIMEOUT_MS), headers: { Accept: 'application/json' } });
+      if (!res.ok) return null;
+      const body = await res.text();
+      if (body.length > CARD_MAX_BYTES) return null;
+      const json = JSON.parse(body) as unknown;
+      return isObj(json) ? json : null;
+    } catch {
+      return null;
     }
   }
 

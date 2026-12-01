@@ -23,6 +23,8 @@ export interface Config {
    * characters) = the route is not mounted.
    */
   studioServiceToken: string | undefined;
+  /** Studio origin for the Gateway's hire-time policy check. */
+  studioHirePolicyUrl: string | undefined;
   /** The registry's admin (webhook) secret, the dashboard's `AGENTDNS_WEBHOOK_SECRET`. Needed to create developers for Studio. */
   agentDnsWebhookSecret: string | undefined;
   /** M5.2: per-API-key request limit on /n8n/v1/*. */
@@ -97,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pkiEncryptionKey: env.PKI_ENCRYPTION_KEY,
     sessionJwtSecret: env.SESSION_JWT_SECRET,
     studioServiceToken: env.STUDIO_SERVICE_TOKEN || undefined,
+    studioHirePolicyUrl: env.STUDIO_HIRE_POLICY_URL?.trim() || undefined,
     agentDnsWebhookSecret: env.AGENTDNS_WEBHOOK_SECRET || undefined,
     heartbeatRequiresWebhook: bool(env.HEARTBEAT_REQUIRES_WEBHOOK, true),
     allowPrivateWebhooks: bool(env.WEBHOOK_ALLOW_PRIVATE, (env.NODE_ENV ?? 'development') !== 'production'),

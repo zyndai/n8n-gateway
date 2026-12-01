@@ -21,7 +21,7 @@ export interface AppDeps {
   metrics?: Metrics;
   /** Resolved per request so the app can boot without a database. Defaults to the real services. */
   listings?: () => ListingService;
-  dashboard?: Partial<Pick<DashboardDeps, 'apiKeys' | 'tasks' | 'wallet' | 'identityProof' | 'verifyLimiter'>>;
+  dashboard?: Partial<Pick<DashboardDeps, 'apiKeys' | 'tasks' | 'wallet' | 'identityProof' | 'verifyLimiter' | 'airnode' | 'trackRecord' | 'approvals' | 'recordLimiter' | 'signLimiter'>>;
   /** Per-route-group overrides; each defaults to the real services, resolved per request. */
   n8n?: Partial<N8nDeps>;
   /** Studio's provisioning route; `provisioner` defaults to the real service (and answers 503 when it is not configured). */
@@ -88,6 +88,9 @@ export function createApp(deps: AppDeps = {}): Express {
       tasks: () => getServices().tasks,
       wallet: () => getServices().wallet,
       identityProof: () => getServices().identityProof,
+      airnode: () => getServices().airnode,
+      trackRecord: () => getServices().trackRecord,
+      approvals: () => getServices().approvals,
       ...deps.dashboard,
     }),
   );

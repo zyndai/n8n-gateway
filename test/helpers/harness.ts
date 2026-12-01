@@ -11,6 +11,7 @@ import { AgentCardService } from '../../src/services/AgentCard.js';
 import { AgentCaller } from '../../src/services/AgentCaller.js';
 import { AgentDnsClient } from '../../src/services/AgentDnsClient.js';
 import { AirnodeClient, DEFAULT_AIRNODE_CONFIG } from '../../src/services/AirnodeClient.js';
+import { IdentityProof } from '../../src/services/IdentityProof.js';
 import { IdentityService, keypairFromSeed, publicKeyString, type Ed25519Keypair } from '../../src/services/IdentityService.js';
 import { ListingService, type ListingView } from '../../src/services/ListingService.js';
 import type { ListingStoreLike } from '../../src/services/ListingStore.js';
@@ -25,6 +26,7 @@ import { encryptSecret, parseMasterKey } from '../../src/services/keyVault.js';
 import type { PaymentLogger } from '../../src/services/paymentLog.js';
 import { signZyndAuth, type A2AMessage } from '../../src/services/zyndAuth.js';
 import { FakeAgentDns } from './fakeAgentDns.js';
+import { MemoryDevelopers } from './memoryDevelopers.js';
 import { MemoryApiKeys, MemoryNonces, MemoryTasks } from './memoryStores.js';
 import { MemoryStore } from './memoryStore.js';
 
@@ -70,6 +72,7 @@ export interface HarnessOptions {
   facilitatorDelayMs?: number;
   /** Overall deadline for outbound calls. */
   callerTimeoutMs?: number;
+  studioHirePolicy?: import('../../src/services/StudioHirePolicy.js').StudioHirePolicy;
   /** Swap in the Postgres-backed stores (the API key must already exist in them). */
   /** Swap in the Postgres listing store (the developer key row must hold the harness seed). */
   listingStore?: ListingStoreLike;
@@ -155,11 +158,13 @@ export async function makeGateway(opts: HarnessOptions = {}) {
     pollIntervalMs: opts.pollIntervalMs,
     log: opts.log ?? silent,
   });
-  const caller = new AgentCaller({ agentDns, identity, store, payments, tasks, apiKeys, defaultMaxPaymentUsd: '0.10', pollIntervalMs: 20, timeoutMs: opts.callerTimeoutMs ?? 3000, log: opts.log ?? silent });
+  const cards = new AgentCardService({ listings, identity, payments, publicUrl, registryUrl: dns.url, defaultPriceUsd: opts.price });
+  // The passport check a call may ask for (C20): the real one, against the fake registry.
+  const proof = new IdentityProof({ registry: agentDns, developers: new MemoryDevelopers(), identity, store, cards });
+  const caller = new AgentCaller({ agentDns, identity, store, payments, tasks, apiKeys, defaultMaxPaymentUsd: '0.10', pollIntervalMs: 20, timeoutMs: opts.callerTimeoutMs ?? 3000, verifier: proof, studioHirePolicy: opts.studioHirePolicy, log: opts.log ?? silent });
 
   const airnode = opts.airnodeFetch ? new AirnodeClient({ config: DEFAULT_AIRNODE_CONFIG, identity, store, payments, apiKeys, fetch: opts.airnodeFetch, log: opts.log ?? silent }) : undefined;
   const limiter = opts.rateLimit ? new RateLimiter(opts.rateLimit) : undefined;
-  const cards = new AgentCardService({ listings, identity, payments, publicUrl, registryUrl: dns.url, defaultPriceUsd: opts.price });
   const app = createApp({
     config: { sessionJwtSecret: 'x'.repeat(40) },
     listings: () => listings,

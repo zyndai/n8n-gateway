@@ -12,6 +12,8 @@ export interface AuthedApiKey {
   id: string;
   developerId: string;
   permissions: string[];
+  /** The server-side key name used by Studio's workspace setup, including existing keys. */
+  studioManaged?: boolean;
 }
 
 declare module 'express-serve-static-core' {
@@ -33,7 +35,7 @@ export function createApiKeyAuth(getStore: () => ApiKeyStoreLike, now: () => Dat
     if (!key || key.revokedAt) throw new ApiError('AUTH_INVALID');
     const at = now();
     if (key.expiresAt && key.expiresAt.getTime() <= at.getTime()) throw new ApiError('AUTH_EXPIRED');
-    req.apiKey = { id: key.id, developerId: key.developerId, permissions: key.permissions };
+    req.apiKey = { id: key.id, developerId: key.developerId, permissions: key.permissions, studioManaged: key.name === 'Zynd Studio' };
     // Best effort: a failed bookkeeping write must not fail the request.
     void store.touch(key.id, at).catch(() => undefined);
     next();

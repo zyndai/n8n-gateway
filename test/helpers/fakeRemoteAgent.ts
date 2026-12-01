@@ -15,6 +15,8 @@ export interface RemoteOptions {
   mode?: 'task-completed' | 'task-working-then-done' | 'message' | 'task-failed' | 'rpc-error' | 'never-finishes';
   /** HTTP status to answer a PAID request with, to simulate a refusal. */
   paidStatus?: number;
+  /** Served at `/.well-known/agent-card.json` (the card a passport check reads). Unset: 404. */
+  card?: Record<string, unknown>;
 }
 
 export class FakeRemoteAgent {
@@ -27,6 +29,8 @@ export class FakeRemoteAgent {
   readonly payTo = this.payments.evmAddress(Uint8Array.from({ length: 32 }, (_, i) => i + 200));
   requests: { method: string; auth: boolean; paid: boolean; params: unknown }[] = [];
   polls = 0;
+  /** How many times the agent's card was asked for. */
+  cardReads = 0;
   receivedMessages: A2AMessage[] = [];
   /** Payers that were successfully verified. */
   payers: string[] = [];
@@ -35,6 +39,12 @@ export class FakeRemoteAgent {
 
   constructor(public opts: RemoteOptions = {}) {
     this.server = createServer((req, res) => {
+      if (req.method === 'GET') {
+        this.cardReads++;
+        const found = req.url?.endsWith('/.well-known/agent-card.json') && this.opts.card;
+        res.writeHead(found ? 200 : 404, { 'Content-Type': 'application/json' }).end(found ? JSON.stringify(this.opts.card) : '{}');
+        return;
+      }
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));
       req.on('end', () => void this.handle(req.headers, Buffer.concat(chunks).toString('utf8'), res));

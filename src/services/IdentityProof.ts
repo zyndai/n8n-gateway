@@ -150,6 +150,45 @@ export class IdentityProof {
     }
   }
 
+  /**
+   * Any agent's passport, from its public card (C14). The card is untrusted input (Studio fetched it from the address the
+   * registry lists); every check ties it back to what the REGISTRY says: the entity's key, the id that follows from that
+   * key, the card's own signature, and the owner's derivation proof against the owner's key in the registry. An entity the
+   * registry gives no owner cannot have its proof tied to anyone, so it does not pass.
+   */
+  async verifyEntity(entityId: string, card: Record<string, unknown>): Promise<IdentityResult> {
+    const checkedAt = this.now().toISOString();
+    const subject: IdentityResult['subject'] = { type: 'agent', id: entityId, networkId: entityId };
+    const checks = new Checks();
+    const result = (status: IdentityStatus, reason?: IdentityReason): IdentityResult => ({ subject, status, ...(reason ? { reason } : {}), checks: checks.list, checkedAt });
+    try {
+      const entity = await this.deps.registry.getEntity(entityId, LOOKUP_TIMEOUT_MS);
+      if (!entity?.public_key) return result('failed', 'not_registered');
+      subject.keyFingerprint = fingerprintOf(entity.public_key);
+      const registryKey = keyBytes(entity.public_key);
+      const zynd = (card['x-zynd'] ?? {}) as { publicKey?: unknown; developerProof?: DerivationProof };
+      const cardKey = typeof zynd.publicKey === 'string' ? zynd.publicKey : undefined;
+
+      // The card must name the key the registry holds for this entity.
+      checks.add('registry_entity_key', cardKey !== undefined && stripPrefix(cardKey) === stripPrefix(entity.public_key), 'registry_key_mismatch');
+      checks.add('id_derives_from_key', registryKey.length === 32 && entityIdFor(registryKey) === entityId, 'registry_key_mismatch');
+      checks.add('card_signature', cardVerifies(card, entity.public_key), 'card_signature_invalid');
+
+      const ownerId = entity.developer_id;
+      const owner = ownerId ? await this.deps.registry.getDeveloper(ownerId, LOOKUP_TIMEOUT_MS) : null;
+      const proof = zynd.developerProof;
+      checks.add(
+        'owner_signed_agent',
+        Boolean(proof && owner?.public_key && stripPrefix(proof.developer_public_key) === stripPrefix(owner.public_key) && verifyDerivationProof(proof, entity.public_key)),
+        'owner_proof_invalid',
+      );
+      return result(checks.reason ? 'failed' : 'verified', checks.reason);
+    } catch (err) {
+      if (isOutage(err)) return result('unavailable', 'registry_unavailable');
+      throw err;
+    }
+  }
+
   /** One assistant's passport. 404 (NOT_FOUND) when the developer does not own it. */
   async verifyAgent(developerId: string, listingId: string): Promise<IdentityResult> {
     const owned = await this.deps.store.getOwned(developerId, listingId);

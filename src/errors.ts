@@ -10,6 +10,8 @@ export const ERROR_CATALOGUE = {
   PAYMENT_FAILED: { status: 402, message: 'Payment failed' },
   NOT_FOUND: { status: 404, message: 'Not found' },
   LISTING_INACTIVE: { status: 409, message: 'Listing is not active' },
+  // C20: the Gateway declined to hire an agent before sending anything or paying anything. `details.reason` says why.
+  AGENT_REFUSED: { status: 403, message: 'Agent refused before paying' },
   TASK_TIMEOUT: { status: 504, message: 'Task timed out after 300 s' },
   // M5.2 (G11): per-API-key rate limit on /n8n/v1/*; `Retry-After` carries the wait.
   RATE_LIMITED: { status: 429, message: 'Rate limit exceeded' },

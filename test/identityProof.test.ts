@@ -289,3 +289,105 @@ describe('POST /internal/v1/identity/verify and /listings/:id/identity/verify', 
     expect((await request(app).post(`/internal/v1/listings/${gw.listing.id}/identity/verify`).set(bearer('zns:dev:other'))).status).toBe(404);
   });
 });
+
+describe('IdentityProof.verifyEntity (any agent, from its public card)', () => {
+  const make = (g: Gateway) => new IdentityProof({ registry: g.agentDns, developers: new MemoryDevelopers(), identity: g.identity, store: g.store, cards: g.cards });
+
+  it('passes for a real card whose key, id, signature and owner proof all tie back to the registry', async () => {
+    gw = await makeGateway();
+    const card = await gw.cards.build(gw.entityId);
+    const r = await make(gw).verifyEntity(gw.entityId, card);
+    expect(r.status).toBe('verified');
+    expect(r.checks).toEqual([
+      { name: 'registry_entity_key', ok: true },
+      { name: 'id_derives_from_key', ok: true },
+      { name: 'card_signature', ok: true },
+      { name: 'owner_signed_agent', ok: true },
+    ]);
+    expect(r.subject).toMatchObject({ type: 'agent', id: gw.entityId, networkId: gw.entityId });
+    expect(r.subject.keyFingerprint).toMatch(/^.{6}…/);
+  });
+
+  it('fails when the card was signed by another key, even if it says it is the agent', async () => {
+    gw = await makeGateway();
+    const real = await gw.cards.build(gw.entityId);
+    const stranger = keypairFromSeed(Uint8Array.from({ length: 32 }, (_, i) => i + 120));
+    const { signatures: _s, ...body } = real;
+    const forged = signAgentCard(body, stranger);
+    forged.signatures[0]!.header.kid = (real['x-zynd'] as { publicKey: string }).publicKey;
+    const r = await make(gw).verifyEntity(gw.entityId, forged);
+    expect(r).toMatchObject({ status: 'failed', reason: 'card_signature_invalid' });
+  });
+
+  it('fails when a card carries its own key but the registry knows the entity under another', async () => {
+    gw = await makeGateway();
+    const stranger = keypairFromSeed(Uint8Array.from({ length: 32 }, (_, i) => i + 120));
+    const real = await gw.cards.build(gw.entityId);
+    const { signatures: _s, ...body } = real;
+    const impostor = signAgentCard({ ...body, 'x-zynd': { ...(real['x-zynd'] as object), publicKey: publicKeyString(stranger.publicKey) } }, stranger);
+    const r = await make(gw).verifyEntity(gw.entityId, impostor);
+    expect(r.status).toBe('failed');
+    expect(r.checks.find((c) => c.name === 'registry_entity_key')?.ok).toBe(false);
+  });
+
+  it('fails when the card was altered after signing', async () => {
+    gw = await makeGateway();
+    const real = await gw.cards.build(gw.entityId);
+    expect(await make(gw).verifyEntity(gw.entityId, { ...real, name: 'Evil twin' })).toMatchObject({ status: 'failed', reason: 'card_signature_invalid' });
+  });
+
+  it('fails when the owner proof is from another owner, and when the registry names no owner at all', async () => {
+    gw = await makeGateway();
+    const card = await gw.cards.build(gw.entityId);
+    gw.dns.developers.set(DEV, publicKeyString(keypairFromSeed(Uint8Array.from({ length: 32 }, (_, i) => i + 33)).publicKey));
+    expect(await make(gw).verifyEntity(gw.entityId, card)).toMatchObject({ status: 'failed', reason: 'owner_proof_invalid' });
+    gw.dns.developers.set(DEV, publicKeyString(keypairFromSeed(devSeed).publicKey));
+    delete (gw.dns.entities.get(gw.entityId) as { developer_id?: string }).developer_id;
+    expect(await make(gw).verifyEntity(gw.entityId, card)).toMatchObject({ status: 'failed', reason: 'owner_proof_invalid' });
+  });
+
+  it('fails with not_registered for an unknown entity, and is "unavailable" (not failed) when the registry is down', async () => {
+    gw = await makeGateway();
+    const card = await gw.cards.build(gw.entityId);
+    expect(await make(gw).verifyEntity('zns:ffffffffffffffffffffffffffffffff', card)).toMatchObject({ status: 'failed', reason: 'not_registered' });
+    gw.dns.failLookups = true;
+    expect(await make(gw).verifyEntity(gw.entityId, card)).toMatchObject({ status: 'unavailable', reason: 'registry_unavailable' });
+  });
+});
+
+describe('POST /internal/v1/identity/verify-entity and /attestations/verify', () => {
+  const bearer = (dev: string) => ({ Authorization: `Bearer ${mintToken({ sub: dev, exp: inMinutes(5) })}` });
+
+  it('needs a session, checks a card, refuses bad input, and is rate limited like the other identity checks', async () => {
+    gw = await makeGateway();
+    const proof = new IdentityProof({ registry: gw.agentDns, developers: new MemoryDevelopers(), identity: gw.identity, store: gw.store, cards: gw.cards });
+    const app = createApp({ config: { sessionJwtSecret: TEST_SECRET }, listings: () => gw.listings, dashboard: { identityProof: () => proof, verifyLimiter: new RateLimiter({ perMinute: 10, burst: 3 }) } });
+    const card = await gw.cards.build(gw.entityId);
+    expect((await request(app).post('/internal/v1/identity/verify-entity').send({ entityId: gw.entityId, card })).status).toBe(401);
+    const ok = await request(app).post('/internal/v1/identity/verify-entity').set(bearer(DEV)).send({ entityId: gw.entityId, card });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ status: 'verified', subject: { networkId: gw.entityId } });
+    expect((await request(app).post('/internal/v1/identity/verify-entity').set(bearer(DEV)).send({ entityId: 'not-an-id', card })).status).toBe(400);
+    expect((await request(app).post('/internal/v1/identity/verify-entity').set(bearer(DEV)).send({ entityId: gw.entityId, card: [] })).status).toBe(400);
+    const limited = await request(app).post('/internal/v1/identity/verify-entity').set(bearer(DEV)).send({ entityId: gw.entityId, card });
+    expect(limited.status).toBe(429);
+    expect(limited.headers['retry-after']).toBeDefined();
+  });
+
+  it('re-checks a signed AirnodeHub answer through the same session, or says the feature is off', async () => {
+    gw = await makeGateway();
+    const seen: unknown[] = [];
+    const fake = { verify: async (r: unknown) => (seen.push(r), { listingUrl: 'https://airnode-x.fly.dev/', verified: true, signer: '0xabc', expectedSigner: '0xabc', requestHashMatches: true, signedAt: null }) };
+    const on = createApp({ config: { sessionJwtSecret: TEST_SECRET }, listings: () => gw.listings, dashboard: { airnode: () => fake as never } });
+    const body = { listingUrl: 'https://airnode-x.fly.dev/', operation: 'getLegalEntity', parameters: { lei: '1' }, attestation: { airnode: 'a' } };
+    expect((await request(on).post('/internal/v1/attestations/verify').send(body)).status).toBe(401);
+    const res = await request(on).post('/internal/v1/attestations/verify').set(bearer(DEV)).send(body);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ verified: true });
+    expect(seen[0]).toEqual(body);
+    const off = createApp({ config: { sessionJwtSecret: TEST_SECRET }, listings: () => gw.listings, dashboard: { airnode: undefined } });
+    const refused = await request(off).post('/internal/v1/attestations/verify').set(bearer(DEV)).send(body);
+    expect(refused.status).toBeGreaterThanOrEqual(500);
+    expect(refused.body.code).toBe('NOT_IMPLEMENTED');
+  });
+});

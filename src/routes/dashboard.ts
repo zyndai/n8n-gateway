@@ -8,7 +8,10 @@ import type { ListingService, ListingUpdate } from '../services/ListingService.j
 import { summarizeAnalytics } from '../services/analytics.js';
 import type { TaskRow, TaskStoreLike } from '../services/TaskStore.js';
 import type { WalletService } from '../services/WalletService.js';
+import type { AirnodeClient } from '../services/AirnodeClient.js';
+import { parseApprovalInput, parseSignedApproval, type ApprovalSigner } from '../services/ApprovalSigner.js';
 import type { IdentityProof } from '../services/IdentityProof.js';
+import { MAX_RECORD_ENTITIES, type TrackRecordSource } from '../services/TrackRecord.js';
 import { RateLimiter } from '../services/RateLimiter.js';
 
 export interface DashboardDeps {
@@ -18,9 +21,19 @@ export interface DashboardDeps {
   tasks: () => Pick<TaskStoreLike, 'listByDeveloper' | 'analytics'>;
   wallet: () => WalletService;
   /** Studio passports: absent when the Gateway has no registry key source (the routes then answer 503). */
-  identityProof?: () => Pick<IdentityProof, 'verifyOwner' | 'verifyAgent'>;
+  identityProof?: () => Pick<IdentityProof, 'verifyOwner' | 'verifyAgent' | 'verifyEntity'>;
+  /** Re-checking an AirnodeHub attestation (free, read-only). Absent when AirnodeHub is not enabled. */
+  airnode?: () => Pick<AirnodeClient, 'verify'>;
   /** Identity checks per developer; defaults to 10 a minute. */
   verifyLimiter?: RateLimiter;
+  /** What the Gateway has seen agents it hosts do (C19). Absent: the route answers 503. */
+  trackRecord?: () => TrackRecordSource;
+  /** Signs a person's approval with their own key (C21). Absent: the routes answer 503. */
+  approvals?: () => Pick<ApprovalSigner, 'sign' | 'check'>;
+  /** Track-record reads per developer; defaults to 60 a minute. */
+  recordLimiter?: RateLimiter;
+  /** Approvals signed per developer; defaults to 20 a minute. */
+  signLimiter?: RateLimiter;
 }
 
 /** M4.9: task history rows. Payloads (`input`, `output`) stay in the Gateway; the table only needs metadata. */
@@ -142,6 +155,16 @@ export function createDashboardRouter(deps: DashboardDeps): Router {
     return deps.identityProof();
   };
 
+  // Cheaper reads and signing have their own budgets, so the passport button cannot use up a person's approvals.
+  const recordLimiter = deps.recordLimiter ?? new RateLimiter({ perMinute: 60, burst: 30 });
+  const signLimiter = deps.signLimiter ?? new RateLimiter({ perMinute: 20, burst: 10 });
+  const limit = (limiter: RateLimiter, what: string) => (req: Request, res: import('express').Response): void => {
+    const d = limiter.take(developerOf(req));
+    if (d.allowed) return;
+    res.setHeader('Retry-After', String(d.retryAfterSec));
+    throw new ApiError('RATE_LIMITED', `Too many ${what}: retry in ${d.retryAfterSec} s`, { retryAfterSec: d.retryAfterSec });
+  };
+
   // Studio passports (docs/studio/DESIGN.md §5). Read-only: they verify, they never change anything.
   router.post('/identity/verify', async (req, res) => {
     limitVerify(req, res);
@@ -151,6 +174,54 @@ export function createDashboardRouter(deps: DashboardDeps): Router {
   router.post('/listings/:id/identity/verify', async (req, res) => {
     limitVerify(req, res);
     res.json(await proofs().verifyAgent(developerOf(req), req.params.id as string));
+  });
+
+  // Any agent on the network, checked from its public card (docs/studio-demo C14). Read-only. The card is bounded in size.
+  router.post('/identity/verify-entity', async (req, res) => {
+    limitVerify(req, res);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const card = b.card;
+    if (typeof b.entityId !== 'string' || !/^zns:[A-Za-z0-9]{8,64}$/.test(b.entityId)) throw new ApiError('BAD_REQUEST', 'entityId must be a network id such as zns:0ee8…');
+    if (typeof card !== 'object' || card === null || Array.isArray(card) || JSON.stringify(card).length > 200_000) throw new ApiError('BAD_REQUEST', 'card must be the agent card as a JSON object');
+    res.json(await proofs().verifyEntity(b.entityId, card as Record<string, unknown>));
+  });
+
+  // A signed AirnodeHub answer a helper returned, re-checked against the signer its listing publishes now (C13). Read-only.
+  router.post('/attestations/verify', async (req, res) => {
+    limitVerify(req, res);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const airnode = deps.airnode?.();
+    if (!airnode) throw new ApiError('NOT_IMPLEMENTED', 'AirnodeHub checks are not enabled on this Gateway');
+    res.json(await airnode.verify({ listingUrl: b.listingUrl, operation: b.operation, parameters: b.parameters, attestation: b.attestation }));
+  });
+
+  // C19: how often agents this Gateway hosts were called, and how those calls ended. Counts only; any signed-in person may ask,
+  // the way a marketplace shows how many jobs an agent has done. An agent hosted elsewhere is left out of the answer.
+  router.post('/entities/record', async (req, res) => {
+    limit(recordLimiter, 'reads')(req, res);
+    const source = deps.trackRecord?.();
+    if (!source) throw new ApiError('GATEWAY_UNAVAILABLE', 'Track records are not configured on this Gateway');
+    const ids = (req.body as { entityIds?: unknown } | undefined)?.entityIds;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_RECORD_ENTITIES || ids.some((i) => typeof i !== 'string' || !/^zns:[A-Za-z0-9_-]{8,80}$/.test(i))) {
+      throw new ApiError('BAD_REQUEST', `entityIds must be 1 to ${MAX_RECORD_ENTITIES} network ids such as zns:0ee8…`);
+    }
+    res.json({ records: await source.forEntities(ids as string[]) });
+  });
+
+  // C21: the person's own key signs "I approved this". The statement carries who and when from the Gateway, not from the request.
+  router.post('/approvals/sign', async (req, res) => {
+    limit(signLimiter, 'approvals')(req, res);
+    const signer = deps.approvals?.();
+    if (!signer) throw new ApiError('GATEWAY_UNAVAILABLE', 'Approvals are not configured on this Gateway');
+    res.json(await signer.sign(developerOf(req), parseApprovalInput(req.body)));
+  });
+
+  // Anyone's signed approval, re-checked, with the registry asked whether it lists the same key (read-only).
+  router.post('/approvals/verify', async (req, res) => {
+    limitVerify(req, res);
+    const signer = deps.approvals?.();
+    if (!signer) throw new ApiError('GATEWAY_UNAVAILABLE', 'Approvals are not configured on this Gateway');
+    res.json(await signer.check(parseSignedApproval(req.body)));
   });
 
   router.post('/listings', async (req, res) => {

@@ -21,9 +21,12 @@ import { ListingStore } from './ListingStore.js';
 import { NonceStore } from './NonceStore.js';
 import { PaymentProcessor } from './PaymentProcessor.js';
 import { PaymentProofVault, PaymentRecovery } from './PaymentRecovery.js';
+import { ApprovalSigner } from './ApprovalSigner.js';
 import { IdentityProof } from './IdentityProof.js';
 import { ProvisionService } from './ProvisionService.js';
+import { StudioHirePolicy } from './StudioHirePolicy.js';
 import { TaskStore } from './TaskStore.js';
+import { TrackRecordStore } from './TrackRecord.js';
 import { WalletService } from './WalletService.js';
 import { WebhookForwarder } from './WebhookForwarder.js';
 import { parseMasterKey } from './keyVault.js';
@@ -52,6 +55,10 @@ export interface Services {
   provisioner: Pick<ProvisionService, 'provision' | 'lookup'> | undefined;
   /** Studio passports: owner and assistant identity checks (read-only). */
   identityProof: IdentityProof;
+  /** Studio trust (C19): what this Gateway has seen agents it hosts do (read-only counts). */
+  trackRecord: TrackRecordStore;
+  /** Studio approvals (C21): signs an approval with the person's own key. */
+  approvals: ApprovalSigner;
 }
 
 let services: Services | undefined;
@@ -136,7 +143,6 @@ export function getServices(): Services {
     publicUrl: config.publicUrl,
     log: payLog,
   });
-  const caller = new AgentCaller({ agentDns, identity, store, payments, tasks, apiKeys, defaultMaxPaymentUsd: config.x402.defaultMaxPaymentUsd, log: payLog });
   const cards = new AgentCardService({
     listings,
     identity,
@@ -145,13 +151,17 @@ export function getServices(): Services {
     registryUrl: config.agentDnsUrl,
     defaultPriceUsd: config.x402.inboundPriceUsd,
   });
+  const developers = new DeveloperStore(db);
+  const identityProof = new IdentityProof({ registry: agentDns, developers, identity, store, cards });
+  const approvals = new ApprovalSigner({ identity, developers, registry: agentDns });
+  const studioHirePolicy = new StudioHirePolicy(config.studioHirePolicyUrl, config.studioServiceToken);
+  const caller = new AgentCaller({ agentDns, identity, store, payments, tasks, apiKeys, defaultMaxPaymentUsd: config.x402.defaultMaxPaymentUsd, verifier: identityProof, studioHirePolicy, log: payLog });
   const airnode = new AirnodeClient({ config: config.airnode, identity, store, payments, apiKeys, log: payLog });
   const apiKeySvc = new ApiKeyService({ store: apiKeys, developerExists: (id) => store.developerExists(id) });
   const provisioner = config.agentDnsWebhookSecret
-    ? new ProvisionService({ directory: new DeveloperStore(db), registry: agentDns, adminSecret: config.agentDnsWebhookSecret, masterKey, log: console })
+    ? new ProvisionService({ directory: developers, registry: agentDns, adminSecret: config.agentDnsWebhookSecret, masterKey, log: console })
     : undefined;
-  const identityProof = new IdentityProof({ registry: agentDns, developers: new DeveloperStore(db), identity, store, cards });
-  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner, identityProof };
+  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner, identityProof, trackRecord: new TrackRecordStore(db), approvals };
   return services;
 }
 
