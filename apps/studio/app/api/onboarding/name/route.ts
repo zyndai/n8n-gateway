@@ -19,7 +19,8 @@ export async function POST(request: Request) {
   try {
     const out = await onboarding().submitName(user, body?.name);
     if (out.session) await setSessionCookie(await cookies(), out.session, studioEnv().sessionJwtSecret, publicOrigin(request));
-    return json(200, { profile: out.profile, next: out.next });
+    // The Zynd ID is public (it is on the passport): the issuance moment draws the picture from it.
+    return json(200, { profile: out.profile, next: out.next, zyndId: out.session?.did ?? null });
   } catch (err) {
     return onboardingFailure(err) ?? apiFailure(err, 'POST /api/onboarding/name');
   }

@@ -27,7 +27,9 @@ describe('the words a person reads', () => {
   const all = strings(copy);
   it('are many (the walk found them)', () => expect(all.length).toBeGreaterThan(100));
   it('contain no technical vocabulary', () => {
-    const bad = all.filter(([, text]) => BANNED.test(text)).map(([path, text]) => `${path}: ${text}`);
+    // One exception, on purpose: the developer door is named for the tool a developer builds in ("Build in n8n"); everything
+    // else a non-developer reads stays plain.
+    const bad = all.filter(([path, text]) => path !== 'copy.welcome.developer.title' && BANNED.test(text)).map(([path, text]) => `${path}: ${text}`);
     expect(bad).toEqual([]);
   });
   it('never show a bare code, a stack or a path', () => {
@@ -42,7 +44,7 @@ describe('every error code has plain words', () => {
   const plain = new Set<string>(Object.values(copy.errors));
 
   it('each code Studio\'s API can send maps to one of the written messages', () => {
-    for (const code of [...codes, 'signed-out', 'preview', 'not-configured', 'forbidden', 'busy', 'mode', 'rate-limited', 'registry', undefined, 'something-new']) expect(plain.has(apiMessage(code)), String(code)).toBe(true);
+    for (const code of [...codes, 'signed-out', 'preview', 'not-configured', 'forbidden', 'busy', 'mode', 'rate-limited', 'registry', 'below-trust', 'over-cap', 'mandate-off', undefined, 'something-new']) expect(plain.has(apiMessage(code)), String(code)).toBe(true);
   });
   it('a service being down says so, instead of the generic line', () => {
     expect(apiMessage('unavailable')).toBe(copy.errors.unavailable);

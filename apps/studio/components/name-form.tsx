@@ -2,7 +2,9 @@
 
 import { Check, Loader2 } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
+import { Passport, useReveal } from '@/components/ds';
 import { Button } from '@/components/ui/button';
+import { passportView } from '@/lib/passport';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { AccountProfile, OnboardingResponse } from '@/lib/contracts';
@@ -22,6 +24,9 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
   const [phase, setPhase] = useState<Phase>('form');
   const [step, setStep] = useState(0);
   const [handle, setHandle] = useState<string | null>(claimedHandle);
+  // The Zynd ID the passport is drawn from, once the server says it.
+  const [zyndId, setZyndId] = useState<string | null>(null);
+  const [issuedAt, setIssuedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(stage === 'claimed');
   const started = useRef(false);
@@ -36,6 +41,8 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
       if (preview) {
         await new Promise((r) => setTimeout(r, 2800));
         setHandle('maya-rao-x7k2');
+        setZyndId('zns:dev:preview');
+        setIssuedAt(new Date().toISOString());
         setPhase('done');
         return;
       }
@@ -43,6 +50,8 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
       const body = (await res.json().catch(() => ({}))) as Partial<OnboardingResponse> & { error?: string; profile?: AccountProfile };
       if (res.ok && body.profile?.handle) {
         setHandle(body.profile.handle);
+        setZyndId((body as { zyndId?: string | null }).zyndId ?? null);
+        setIssuedAt(new Date().toISOString());
         setFinishing(false);
         setPhase('done');
         return;
@@ -75,27 +84,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
   }, []);
 
   if (phase === 'done' && handle) {
-    return (
-      <div className="space-y-6 rounded-card border border-border bg-card p-8 text-center shadow-hairline" role="status">
-        <span className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-mint text-white" aria-hidden>
-          <Check className="size-6" strokeWidth={3} />
-        </span>
-        <div className="space-y-1">
-          <h1 className="text-heading">{c.claimedTitle}</h1>
-          <p className="text-title font-medium">{c.claimedAs(name.trim() || handle, handle)}</p>
-        </div>
-        <Button
-          variant="default"
-          size="lg"
-          onClick={() => {
-            // A full load: the app starts fresh, with the new account's data.
-            window.location.replace('/home');
-          }}
-        >
-          {c.open}
-        </Button>
-      </div>
-    );
+    return <Issued name={name.trim() || handle} handle={handle} zyndId={zyndId ?? handle} issuedAt={issuedAt ?? new Date().toISOString()} />;
   }
 
   if (phase === 'working') {
@@ -150,5 +139,34 @@ export function NameForm({ initialName, handle: claimedHandle, stage, preview }:
         {finishing || error ? c.tryAgain : c.continue}
       </Button>
     </form>
+  );
+}
+
+/** The passport assembles field by field and gets its stamp. It says "Issued", not "Verified": nothing has been checked yet. */
+function Issued({ name, handle, zyndId, issuedAt }: { name: string; handle: string; zyndId: string; issuedAt: string }) {
+  const c = copy.name;
+  // Four rows (name, kind, username, issued), the network ID, then the stamp.
+  const revealed = useReveal(6);
+  const view = passportView({ kind: 'person', name, handle, issuedAt, state: 'claimed', id: zyndId });
+  return (
+    <div className="space-y-6 text-center" role="status">
+      <div className="space-y-1">
+        <h1 className="text-heading">{c.claimedTitle}</h1>
+        <p className="text-title font-medium">{c.claimedAs(name, handle)}</p>
+      </div>
+      <div className="text-left">
+        <Passport view={view} revealed={revealed} stamped stampKind="issued" stampLabel={copy.passportCard.issued} />
+      </div>
+      <Button
+        variant="default"
+        size="lg"
+        onClick={() => {
+          // A full load: the app starts fresh, with the new account's data.
+          window.location.replace('/home');
+        }}
+      >
+        {c.open}
+      </Button>
+    </div>
   );
 }

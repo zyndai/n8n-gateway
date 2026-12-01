@@ -1,6 +1,6 @@
 // Recent activity: plain words, newest first, and nothing a person typed.
 import { describe, expect, it } from 'vitest';
-import { buildFeed } from '../lib/activity-feed';
+import { buildFeed, groupByDay } from '../lib/activity-feed';
 import type { ActivityEvent } from '../lib/contracts';
 import { firstName, friendlyWhen, longDate } from '../lib/format';
 import type { TaskView } from '../lib/gateway/client';
@@ -78,5 +78,62 @@ describe('dates', () => {
     expect(firstName('Maya Rao')).toBe('Maya');
     expect(firstName('  Maya  ')).toBe('Maya');
     expect(firstName('')).toBe('');
+  });
+});
+
+
+describe('the timeline (C23): hires, signed approvals, memory changes and stamps', () => {
+  const kinds = (feed: ReturnType<typeof buildFeed>) => feed.map((f) => [f.kind, f.stamp ?? null]);
+
+  it('a hire says who hired whom and what it paid, and is not stamped on its own', () => {
+    const [f] = buildFeed({ names, events: [ev(1, 'assistant_hired', '2026-11-26T14:00:00Z', { assistantId: 'a1', props: { hiredId: 'zns:cp', paidUsd: '0.050000', hiredName: 'Counterparty Check' } })] });
+    expect(f).toMatchObject({ title: 'Flight Watch hired Counterparty Check', meta: '$0.05', kind: 'hire' });
+    expect(f?.stamp).toBeUndefined();
+    // a hire from before names were kept still reads plainly, and a free one shows no amount
+    const [old] = buildFeed({ names, events: [ev(2, 'assistant_hired', '2026-11-26T14:00:00Z', { assistantId: 'a1', props: { hiredId: 'zns:cp', paidUsd: '0' } })] });
+    expect(old).toMatchObject({ title: 'Flight Watch hired another assistant' });
+    expect(old?.meta).toBeUndefined();
+  });
+  it('an approval signed with the person\'s key is stamped Signed; one from before signing is not', () => {
+    const feed = buildFeed({ names, events: [ev(1, 'review_approved', '2026-11-26T12:30:00Z', { assistantId: 'a1', props: { kind: 'review', signed: true } }), ev(2, 'review_approved', '2026-11-26T12:00:00Z', { assistantId: 'a1', props: { kind: 'review' } })] });
+    expect(feed.map((f) => [f.title, f.stamp ?? null])).toEqual([['Update approved and signed, not sent', 'signed'], ['Update approved, not sent', null]]);
+  });
+  it('an answer is stamped Sealed only when it used sources and none was held back', () => {
+    const run = (props: Record<string, string | number | boolean>) => buildFeed({ names, events: [ev(1, 'run_completed', '2026-11-26T14:02:00Z', { assistantId: 'a1', props })] })[0]?.stamp ?? null;
+    expect(run({ costUsd: '0.05', receipts: 2, held: false })).toBe('sealed');
+    expect(run({ costUsd: '0.05', receipts: 0, held: false })).toBeNull();
+    expect(run({ costUsd: '0.05', receipts: 2, held: true })).toBeNull();
+  });
+  it('a passport check is stamped Checked only when it verified', () => {
+    const feed = buildFeed({ names, events: [ev(1, 'owner_verify', '2026-11-26T12:00:00Z', { props: { status: 'verified' } }), ev(2, 'agent_verify', '2026-11-26T11:00:00Z', { assistantId: 'a1', props: { status: 'failed' } }), ev(3, 'owner_verify', '2026-11-26T10:00:00Z', { props: { status: 'unavailable' } })] });
+    expect(kinds(feed)).toEqual([['identity', 'checked'], ['identity', null], ['identity', null]]);
+  });
+  it('notebook changes name the page and never the note, and a report names the assistant', () => {
+    const feed = buildFeed({ names, events: [ev(1, 'memory_saved', '2026-11-26T14:00:00Z', { props: { page: 'suppliers' } }), ev(2, 'memory_forgotten', '2026-11-26T13:00:00Z', { props: { page: 'rules' } }), ev(3, 'problem_reported', '2026-11-26T12:00:00Z', { assistantId: 'a1' })] });
+    expect(feed.map((f) => [f.kind, f.title])).toEqual([['memory', 'Saved to your notebook: Suppliers'], ['memory', 'Forgot a note from My rules'], ['report', 'You reported a problem with Flight Watch']]);
+  });
+  it('a use by another business is an incoming row', () => {
+    expect(kinds(buildFeed({ names, events: [], tasks: [task()] }))).toEqual([['incoming', null]]);
+  });
+  it('every row has a kind, so the timeline can always draw an icon', () => {
+    const all: ActivityEvent['type'][] = ['run_completed', 'assistant_hired', 'review_created', 'review_approved', 'review_dismissed', 'owner_verify', 'agent_verify', 'assistant_created', 'published', 'claim_succeeded', 'memory_saved', 'memory_forgotten', 'problem_reported'];
+    const feed = buildFeed({ names, events: all.map((t, i) => ev(i, t, '2026-11-26T10:00:00Z', { assistantId: 'a1' })) });
+    expect(feed).toHaveLength(all.length);
+    for (const f of feed) expect(f.kind).toBeTruthy();
+  });
+});
+
+describe('groupByDay', () => {
+  const at = (day: number, hour = 12) => new Date(2026, 10, day, hour, 0, 0).toISOString();
+  const row = (id: string, iso: string) => ({ id, title: id, at: iso, source: 'you' as const, kind: 'run' as const });
+  const now = new Date(2026, 10, 26, 18, 0, 0);
+
+  it('puts rows under Today, Yesterday and the date, newest first, and rows newest first inside a day', () => {
+    const days = groupByDay([row('old', at(20)), row('t1', at(26, 9)), row('y', at(25)), row('t2', at(26, 15))], now);
+    expect(days.map((d) => [d.label, d.items.map((i) => i.id)])).toEqual([['Today', ['t2', 't1']], ['Yesterday', ['y']], [expect.stringMatching(/Nov 20/), ['old']]]);
+  });
+  it('is empty for nothing, and skips a row with a date it cannot read', () => {
+    expect(groupByDay([], now)).toEqual([]);
+    expect(groupByDay([row('bad', 'not a date')], now)).toEqual([]);
   });
 });

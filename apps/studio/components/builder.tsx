@@ -28,6 +28,8 @@ interface Draft {
   does?: string;
   helpers: readonly Helper[];
   costUsd?: string;
+  /** What Studio suggests charging (C16). */
+  suggestedPriceUsd?: string;
 }
 
 interface Saved {
@@ -45,7 +47,9 @@ interface Saved {
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const draftOf = (p: Preview): Draft => ({ name: p.name, does: p.does, helpers: p.helpers, costUsd: p.costUsd });
+const draftOf = (p: Preview): Draft => ({ name: p.name, does: p.does, helpers: p.helpers, costUsd: p.costUsd, suggestedPriceUsd: p.suggestedPriceUsd });
+const toMicroUsd = (v: string) => Math.round(Number(v) * 1_000_000) || 0;
+const fromMicroUsd = (n: number) => (n / 1_000_000).toFixed(2);
 
 /** The chat bubbles one builder message adds: the question, the reply, and how it ended. */
 function bubblesOf(v: BuildView): Msg[] {
@@ -435,6 +439,12 @@ function BuilderView({ mode, agentId: initialAgentId, initialIdea, editing, save
                 <Field label={copy.create.costLabel}>
                   <span className="font-medium tabular-nums">{formatUsd(view.costUsd)}</span>
                   <span className="mt-0.5 block text-small text-muted-foreground">{copy.create.costNote}</span>
+                </Field>
+              ) : null}
+              {!editing && view.costUsd && view.suggestedPriceUsd && toMicroUsd(view.costUsd) > 0 ? (
+                <Field label={copy.create.suggestedPriceLabel}>
+                  <span className="font-medium tabular-nums">{formatUsd(view.suggestedPriceUsd)}</span>
+                  <span className="mt-0.5 block text-small text-muted-foreground">{copy.create.earnAbout(formatUsd(fromMicroUsd(Math.max(0, toMicroUsd(view.suggestedPriceUsd) - toMicroUsd(view.costUsd)))))}</span>
                 </Field>
               ) : null}
               {done && !editing ? (

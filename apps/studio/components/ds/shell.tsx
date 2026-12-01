@@ -9,6 +9,7 @@ import { Logo } from '@/components/logo';
 import { Avatar, AvatarBadge, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Identicon } from './identicon';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { copy } from '@/lib/copy';
@@ -182,7 +183,7 @@ export function initialsOf(name: string): string {
 }
 
 /** The owner passport chip at the top of the sidebar: who you are, your @handle and whether your identity checks out. */
-export function ProfileSelector({ name, handle, passport, menu }: { name: string; handle: string; passport: PassportState; menu: ProfileMenuItem[] }) {
+export function ProfileSelector({ name, handle, passport, seed, menu }: { name: string; handle: string; passport: PassportState; seed?: string; menu: ProfileMenuItem[] }) {
   const portrait = hashFor(handle) % (PROFILE_AVATAR_COLUMNS * PROFILE_AVATAR_ROWS);
   const column = portrait % PROFILE_AVATAR_COLUMNS;
   const row = Math.floor(portrait / PROFILE_AVATAR_COLUMNS);
@@ -196,19 +197,26 @@ export function ProfileSelector({ name, handle, passport, menu }: { name: string
           type="button"
           className="flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-2 pr-2.5 text-left transition-colors duration-[140ms] outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Avatar>
-            <AvatarFallback className="relative overflow-hidden" aria-hidden>
-              <UserRound className="size-4" />
-              <span
-                className="absolute inset-0 bg-[url('/profile-avatars.webp')] bg-no-repeat"
-                style={{
-                  backgroundSize: `${PROFILE_AVATAR_COLUMNS * 100}% ${PROFILE_AVATAR_ROWS * 100}%`,
-                  backgroundPosition: `${column * 100 / (PROFILE_AVATAR_COLUMNS - 1)}% ${row * 100 / (PROFILE_AVATAR_ROWS - 1)}%`,
-                }}
-              />
-            </AvatarFallback>
-            <AvatarBadge className={cn('bg-grey-ink', passportDot[passport])} aria-hidden />
-          </Avatar>
+          {seed ? (
+            <span className="relative">
+              <Identicon seed={seed} size={36} className="rounded-full" />
+              <span className={cn('absolute right-0 bottom-0 size-2.5 rounded-full bg-grey-ink ring-2 ring-surface', passportDot[passport])} aria-hidden />
+            </span>
+          ) : (
+            <Avatar>
+              <AvatarFallback className="relative overflow-hidden" aria-hidden>
+                <UserRound className="size-4" />
+                <span
+                  className="absolute inset-0 bg-[url('/profile-avatars.webp')] bg-no-repeat"
+                  style={{
+                    backgroundSize: `${PROFILE_AVATAR_COLUMNS * 100}% ${PROFILE_AVATAR_ROWS * 100}%`,
+                    backgroundPosition: `${column * 100 / (PROFILE_AVATAR_COLUMNS - 1)}% ${row * 100 / (PROFILE_AVATAR_ROWS - 1)}%`,
+                  }}
+                />
+              </AvatarFallback>
+              <AvatarBadge className={cn('bg-grey-ink', passportDot[passport])} aria-hidden />
+            </Avatar>
+          )}
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-body font-semibold">{name}</span>

@@ -54,6 +54,8 @@ export const copy = {
     helpersNone: 'No helpers yet',
     costLabel: 'Cost per use',
     costNote: 'About what one use costs your assistant in helpers.',
+    suggestedPriceLabel: 'Suggested price',
+    earnAbout: (amount: string) => `You earn about ${amount} each time another assistant hires it. You can change the price when you publish.`,
     stepsTitle: 'Progress',
     steps: ['Finding helpers', 'Building', 'Testing', 'Ready'],
     ready: 'Your assistant is ready. Try it, then publish it when you are happy.',
@@ -137,6 +139,9 @@ export const copy = {
     cancel: 'Cancel',
     note: 'The name and description cannot be changed everywhere after publishing, so check them now.',
     done: 'Your assistant is live.',
+    stampedTitle: 'It\u2019s on the network',
+    stampedBody: 'Other assistants can find and hire it now. Here is how it will look to them.',
+    seePreview: 'See how it will look',
   },
 
   account: { signedInAs: 'Signed in as', totalCredit: 'Total credit', unknownCredit: 'Not available right now' },
@@ -259,6 +264,208 @@ export const copy = {
     foundAgent: 'Found on the network',
   },
 
+  // The notebook (C12).
+  notebook: {
+    title: 'Notebook',
+    subtitle: 'What you have asked your assistants to remember. They only see a page if you allowed it, and nothing is added unless you say so.',
+    pages: { about: 'About me', rules: 'My rules', decisions: 'Past decisions', suppliers: 'Suppliers' },
+    empty: 'Nothing here yet.',
+    emptyAll: 'Your notebook is empty. Add a note, or say yes when an assistant asks \u201cRemember this?\u201d.',
+    addLabel: 'Add a note',
+    addPlaceholder: 'Write one short sentence',
+    pageLabel: 'Page',
+    add: 'Add',
+    forget: 'Forget',
+    forgetLabel: (text: string) => `Forget \u201c${text}\u201d`,
+    forgotten: 'Forgotten. It won\u2019t be sent to an assistant again.',
+    added: 'Added to your notebook.',
+    saved: 'Remembered.',
+    failed: 'We couldn\u2019t do that just now. Please try again.',
+    proposed: 'Waiting for your yes',
+    fromAssistant: 'Suggested by an assistant',
+    fromYou: 'Written by you',
+    error: 'We couldn\u2019t load your notebook just now.',
+    remember: (text: string) => `Remember this? \u201c${text}\u201d`,
+    rememberYes: 'Remember',
+    rememberNo: 'No thanks',
+    usedNotes: 'Used your notes',
+    usedNotesNone: 'No notes were shared with it.',
+    chipLabel: (page: string, text: string) => `${page}: ${text}`,
+    export: { action: 'Download my notebook', note: 'A file with the notes you kept. Suggestions you have not agreed to and notes you forgot are not in it.' },
+  },
+
+  // The mandate: what an assistant may do for a person (C11).
+  mandate: {
+    title: 'What it may do for you',
+    allowanceLabel: 'Daily allowance',
+    allowanceHelp: 'The most it may spend for you in one day.',
+    limits: (cap: string, perHire: string, hires: number) => `Up to ${cap} a day (your choice), never more than ${perHire} for one helper, and at most ${hires} helpers for one question.`,
+    noAsk: 'Studio checks your daily allowance before it starts. It can\u2019t stop to ask you partway through an answer.',
+    spentToday: (spent: string, cap: string) => `${spent} of ${cap} used today`,
+    notes: 'Notes it may read',
+    notesLine: (name: string) => `${name} will see these notes when you ask it something.`,
+    notesGreyed: 'It can\u2019t read your notes now.',
+    notesShare: 'Its owner and the assistants it hires can see what you ask it, including notes sent along with it.',
+    pause: 'Pause',
+    resume: 'Resume',
+    change: 'Change allowance and notes',
+    revoke: 'Revoke',
+    revokeConfirm: 'Revoke it? It stops working for you and can\u2019t read your notes. You can set it up again later.',
+    state: { active: 'On', paused: 'Paused', revoked: 'Revoked' },
+    sign: 'Allow it',
+    skip: 'Skip for now',
+    stepTitle: (name: string) => `What may ${name} do for you?`,
+    stepBody: 'Choose how much it may spend a day and which notes it may read. You can change this any time.',
+    saved: 'Saved.',
+    failed: 'We couldn\u2019t save that just now.',
+    revokedNote: 'Revoked. It can\u2019t spend or read anything for you until you allow it again.',
+  },
+
+  // Trust (C10): a score out of 100, with the reason for every point.
+  trust: {
+    title: 'Trust',
+    score: (n: number) => `Trust ${n}`,
+    outOf: (n: number) => `${n} out of 100`,
+    tier: { new: 'New', building: 'Building', trusted: 'Trusted', proven: 'Proven' },
+    factorNames: { identity: 'Identity checks', owner: 'Owner verified', jobs: 'Jobs completed', onTime: 'Answered when asked', sealed: 'Facts with a seal', disputes: 'No problems reported', days: 'Days on the network' },
+    reasons: {
+      identity: (passed: number, total: number) => `${passed} of ${total} identity checks passed`,
+      identityNone: 'Its passport hasn\u2019t been checked yet',
+      ownerYes: 'Its owner\u2019s identity checks out',
+      ownerNo: 'Its owner\u2019s identity hasn\u2019t been checked',
+      // Where a count comes from is always said: Zynd's own count of the work it was given, or what Studio has seen.
+      jobs: (n: number, source: string) => `${n === 1 ? '1 job completed' : `${n} jobs completed`}, ${source === 'network' ? 'counted by Zynd' : 'as seen by Studio'}`,
+      onTime: (answered: number, finished: number, late: number) => `Answered ${answered} of ${finished} requests${late > 0 ? `, ${late} too late` : ''}`,
+      sealed: (pct: number) => `${pct}% of its facts carry a seal`,
+      disputes: (n: number) => (n === 0 ? 'No problems reported in Studio' : n === 1 ? '1 person reported a problem' : `${n} people reported a problem`),
+      days: (n: number) => (n === 1 ? '1 day on the network' : `${n} days on the network`),
+      noRecord: 'No record yet',
+    },
+    reasonsTitle: 'Why this score',
+    open: (name: string) => `See why ${name} has this trust score`,
+    rule: { label: 'Only use assistants with trust 70 or more', help: 'Applies when you set up an assistant and when your assistants hire on the Zynd network.', saved: 'Saved.', failed: 'We couldn\u2019t save that just now.' },
+    belowRule: (min: number) => `Your rule says only trust ${min} or more.`,
+  },
+
+  // Explore and an assistant's profile (C6).
+  explore: {
+    title: 'Explore',
+    subtitle: 'Find an assistant that already does the job, see who made it, and put it to work.',
+    searchLabel: 'Search assistants',
+    searchPlaceholder: 'Search, for example \u201csupplier check\u201d',
+    search: 'Search',
+    results: (n: number) => (n === 1 ? '1 assistant' : `${n} assistants`),
+    empty: 'Nobody matches that yet. Try other words.',
+    emptyAll: 'No assistants to show right now.',
+    error: 'We couldn\u2019t load the assistants just now. Please try again.',
+    retry: 'Try again',
+    onNetwork: 'On the Zynd network',
+    madeBy: (handle: string) => `Made by @${handle}`,
+    yours: 'Yours',
+    hires: (n: number) => (n === 1 ? 'Hired once' : `Hired ${n} times`),
+    perUse: (amount: string) => `${amount} per use`,
+    open: (name: string) => `Open ${name}`,
+    back: 'Back to Explore',
+    notFound: 'We couldn\u2019t find that assistant.',
+    useIt: 'Use it',
+    cannotUse: 'This one is only an example, so it can\u2019t be used.',
+    yoursNote: 'This is your own assistant. Open it from your list to change it.',
+    about: 'What it does',
+    looksAt: 'What it looks at',
+    rule: 'Its rule',
+    asksBefore: 'It asks you before',
+    helpers: 'Helpers it has hired',
+    helpersNote: 'From what Studio has seen. It can only show hires made through Studio.',
+    noHelpers: 'Studio hasn\u2019t seen it hire anyone yet.',
+    price: 'Price',
+    maker: 'Made by',
+    notMadeHere: 'Not made in Studio. Studio only knows what the network says about it.',
+    passportNote: 'Its passport hasn\u2019t been checked yet.',
+  },
+
+  // "How it's built" (C17).
+  hood: {
+    title: 'How it\u2019s built',
+    intro: 'The steps it takes when someone asks it something, and the helpers it can use. This is a read-only picture.',
+    notBuilt: 'It hasn\u2019t been built yet, so there is nothing to show.',
+    error: 'We couldn\u2019t read how it\u2019s built just now.',
+    builders: 'Want the full flow behind it? The developer view has it.',
+    open: 'Open the developer view',
+  },
+
+  // Where the money went (C8).
+  money: {
+    title: 'Where the money went',
+    paidFrom: (who: string) => `Paid from ${who}`,
+    today: 'Today',
+    cameIn: 'Came in today from other assistants that hired it.',
+    paidOn: 'Paid to its helpers',
+    kept: 'Kept',
+    notLive: 'It isn\u2019t on the network yet, so nothing can come in.',
+    unavailable: 'We couldn\u2019t read today\u2019s earnings just now.',
+    loading: 'Reading today\u2019s earnings\u2026',
+    you: 'your assistant',
+  },
+
+  // Use it (C7).
+  use: {
+    title: (name: string) => `Use ${name}`,
+    body: (name: string) => `Studio sets up your own assistant that passes your questions to ${name}, then asks it your first question.`,
+    cost: (amount: string, name: string) => `That first question costs ${amount}: one use of ${name}. It comes out of your credit.`,
+    questionLabel: 'Your first question',
+    sampleQuestion: 'What can you check for me, and what do you need to know first?',
+    confirm: 'Set up and ask',
+    working: 'Setting it up\u2026',
+    cancel: 'Not now',
+    failed: 'We couldn\u2019t set that up just now. Please try again.',
+  },
+
+  // The Demo data badge: every staged value carries it.
+  demo: { badge: 'Demo data', note: 'Example data for the demo. It isn\u2019t real.' },
+
+  // The answer card (C4).
+  answer: {
+    verdict: { clear: 'Clear', hold: 'Hold', stop: 'Stop' },
+    verdictLabel: (v: string) => `Verdict: ${v}`,
+    findings: 'What it found',
+    why: 'Why',
+    sealed: 'Sealed: checked against the source\u2019s signed record',
+    unsealed: 'Named by the assistant, not checked',
+    fromHelper: (name: string) => `from ${name}`,
+    openReceipt: (source: string) => `Open the receipt for ${source}`,
+  },
+
+  // The story of a run, in plain lines (C3). One line for each real step.
+  story: {
+    title: 'Story',
+    map: 'Map',
+    switchLabel: 'How to show what happened',
+    heading: 'What happened',
+    empty: 'Ask something. Who your assistant asks, and what it pays, shows up here as it happens.',
+    lastAnswer: 'Last answer',
+    searching: (query: string) => `Looking for help: \u201c${query}\u201d`,
+    searchingPlain: 'Looking for someone who can help',
+    found: (count: string, names: string) => `Found ${count} that could help${names ? `: ${names}` : ''}`,
+    foundNone: 'Found nobody suitable',
+    asking: (name: string) => `Asking ${name}`,
+    answered: (name: string) => `${name} answered`,
+    noAnswer: (name: string) => `${name} didn\u2019t answer`,
+    checking: (name: string) => `Checking ${name}`,
+    checked: (name: string) => `${name} came back`,
+    web: 'Reading the web',
+    webDone: 'Read the web',
+    paid: (amount: string) => `Paid ${amount}`,
+    free: 'No charge',
+    passportChecked: 'Passport checked',
+    passportUnchecked: 'Couldn\u2019t check its passport',
+    // A hire refused before anything was sent or paid (C20).
+    skipped: (name: string | null) => (name ? `Skipped ${name}: its passport didn\u2019t check out` : 'Skipped one whose passport didn\u2019t check out'),
+    skippedUnchecked: (name: string | null) => (name ? `Skipped ${name}: its passport couldn\u2019t be checked` : 'Skipped one whose passport couldn\u2019t be checked'),
+    skippedTrust: (name: string | null) => `Skipped ${name ?? 'an assistant'}: its trust score was below your rule`,
+    skippedTrustUnavailable: (name: string | null) => `Skipped ${name ?? 'an assistant'}: your trust rule couldn\u2019t be checked`,
+    notPaid: 'Nothing paid',
+  },
+
   build: {
     parts: {
       network: 'Other assistants hire it',
@@ -305,6 +512,9 @@ export const copy = {
     helperFailed: 'A helper did not answer. Please try again.',
     tookTooLong: 'This took too long. Please try again.',
     generic: 'Something went wrong on our side. Please try again in a moment.',
+    belowTrust: 'Your rule says to only use assistants with a higher trust score, so this one was not set up.',
+    overCap: 'This assistant has reached the most you allowed it to spend today. Nothing was sent or paid. You can raise the allowance, or try again tomorrow.',
+    mandateOff: 'You have paused or turned off what this assistant may do for you, so nothing was sent or paid. Turn it back on to carry on.',
     unavailable: 'Studio could not reach one of its services just now. Please try again in a moment.',
     network: 'We could not reach Studio. Please check your connection and try again.',
     cutOff: 'This was interrupted before it finished. Your assistant is saved: send your message again to carry on.',
@@ -329,7 +539,7 @@ export const copy = {
 
   // The frame of the guided app: sidebar, and the pages before it (docs/studio/PRD.md R1, R2, §5).
   shell: {
-    nav: { home: 'Home', review: 'Needs review' },
+    nav: { home: 'Home', explore: 'Explore', notebook: 'Notebook', review: 'Needs review' },
     workspace: 'Workspace',
     newAssistant: 'New assistant',
     more: 'More',
@@ -348,8 +558,8 @@ export const copy = {
   welcome: {
     title: 'How would you like to get started?',
     subtitle: 'Pick the one that fits you. You will not need to handle any keys or settings.',
-    guided: { title: 'Guided setup', body: 'Help me create and use an assistant.' },
-    developer: { title: 'Developer setup', body: 'I build my own integrations.' },
+    guided: { title: 'Use and make assistants', body: 'Tell Studio what you need. It builds the assistant, and you can put other people\u2019s assistants to work too.', picture: 'A door with a passport on it' },
+    developer: { title: 'Build in n8n', body: 'Build the full flow yourself, in the developer view.', picture: 'A door with connected blocks on it' },
     choose: 'Choose',
     working: 'One moment…',
     welcomeBack: (handle: string) => `Welcome back, @${handle}`,
@@ -407,6 +617,7 @@ export const copy = {
     ownerClaimed: 'Your username is claimed. Check your identity to see it confirmed on the network.',
     assistantVerified: (handle: string) => `We checked that this assistant's ID is registered on the network, that its public card is signed by its own key, and that you (@${handle}) signed for it.`,
     assistantReady: 'This assistant is on the network. Check it to see its identity confirmed.',
+    otherVerified: 'We checked that the network knows this assistant by its own key, that its public card is signed by that key, and that its owner signed for it.',
     notPublished: "Couldn't verify: not on the network yet. Publish to verify.",
     draftNote: 'This assistant is private until you publish it. Until then it only has a Draft ID.',
     failed: "Couldn't verify. What we hold does not match the network's records. Try again, and if it keeps happening please tell the Studio team.",
@@ -425,7 +636,38 @@ export const copy = {
       owner_signed_agent: 'You signed for it',
       registry_owner: 'The network lists you as its owner',
     } as Record<string, string>,
+    // The same checks, for an assistant that is not yours.
+    checkLabelsOther: {
+      registry_entity_key: 'The network knows this assistant by its own key',
+      id_derives_from_key: 'Its ID comes from that key',
+      card_signature: 'Its public card is signed by its own key',
+      owner_signed_agent: 'Its owner signed for it',
+    } as Record<string, string>,
     close: 'Close',
+  },
+
+  // The verify sequence (C2).
+  verify: { asking: 'Asking the network…' },
+
+  // The passport card (C1): its words, in all four sizes.
+  passportCard: {
+    header: 'Zynd passport',
+    kind: { person: 'Person', assistant: 'Assistant' },
+    fields: { name: 'Name', kind: 'Kind', owner: 'Owner', issued: 'Issued', networkId: 'Network ID', username: 'Username' },
+    notOnNetwork: 'Not on the network yet',
+    draftMark: 'Draft',
+    privateDraft: 'Private draft',
+    showBack: 'What was checked',
+    showFront: 'Back to the front',
+    checksTitle: 'What was checked',
+    noChecks: 'Nothing has been checked yet.',
+    trustTitle: 'Trust',
+    trustSoon: 'Trust shows here once it has a record.',
+    stamp: 'Verified',
+    issued: 'Issued',
+    onNetwork: 'On the network',
+    picture: (name: string) => `Picture drawn from ${name}'s key`,
+    label: (name: string, state: string) => `${name}, passport: ${state}`,
   },
 
   // Home (PRD R4).
@@ -434,6 +676,39 @@ export const copy = {
     greeting: (first: string) => `Hello, ${first}`,
     hero: 'How can I help you today?',
     switch: { label: 'Home view', chat: 'Chat', overview: 'Overview' },
+    // The strip above the composer (C23): the person's day at a glance.
+    today: {
+      title: 'Today',
+      came: 'Came in',
+      paid: 'Paid out',
+      working: 'At work',
+      waiting: 'Waiting for you',
+      workingValue: (n: number) => (n === 0 ? 'Nothing right now' : n === 1 ? '1 answer' : `${n} answers`),
+      waitingValue: (n: number) => (n === 0 ? 'Nothing' : n === 1 ? '1 draft' : `${n} drafts`),
+      unknown: 'Couldn\u2019t read just now',
+      noteLabel: 'From your notebook',
+      openNotebook: 'Open your notebook',
+      openReview: 'See what is waiting',
+      failed: 'We couldn\u2019t load today just now.',
+      sample: 'Sample data',
+    },
+    // The one timeline of everything that happened (C23), in the Overview.
+    timeline: {
+      title: 'Timeline',
+      subtitle: 'What your assistants did and what you decided, newest first.',
+      empty: 'Nothing has happened yet. Ask an assistant something and it shows up here.',
+      failed: 'We couldn\u2019t load the timeline just now.',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      sample: 'Sample data',
+      stamp: {
+        signed: 'Signed with your Zynd key',
+        sealed: 'Every source behind it carried a seal',
+        checked: 'Its passport checked out',
+      },
+      you: 'You',
+      other: 'Another business',
+    },
     composerHint: 'Type @ to choose an assistant',
     composerLabel: 'Ask an assistant something',
     shortcuts: {
@@ -532,7 +807,12 @@ export const copy = {
     approve: 'Approve',
     dismiss: 'Dismiss',
     approved: 'Approved. Sending is not switched on, so nothing was sent.',
+    approvedSigned: 'Approved and signed with your Zynd key. Sending is not switched on, so nothing was sent.',
+    signedWith: (fingerprint: string) => `Signed with the Zynd key ${fingerprint}`,
+    proof: { download: 'Download proof', note: 'One file with the report, every sealed source and your signature. Anyone can check it later without Studio.' },
     approvedShort: 'Approved, not sent',
+    approvedBy: (handle: string | null, when: string) => (handle ? `Approved by @${handle} · ${when}` : `Approved · ${when}`),
+    hold: { label: 'Hold to approve', holding: 'Keep holding…', hint: 'Hold for one second to approve. Let go to cancel.', keyboard: 'Hold Space or Enter for one second' },
     dismissed: 'Dismissed',
     heldNote: 'This update stays held. Ask again later to get fresh data.',
     close: 'Close',
@@ -551,6 +831,12 @@ export const copy = {
     assistantCreated: (name: string) => `${name} was created`,
     published: (name: string) => `${name} was published`,
     claim: 'Your username was claimed',
+    hired: (name: string, helper: string | null) => (helper ? `${name} hired ${helper}` : `${name} hired another assistant`),
+    reviewApprovedSigned: 'Update approved and signed, not sent',
+    memorySaved: (page: string) => `Saved to your notebook: ${page}`,
+    memoryForgotten: (page: string) => `Forgot a note from ${page}`,
+    problemReported: (name: string) => `You reported a problem with ${name}`,
+    stamps: { signed: 'Signed', sealed: 'Sealed', checked: 'Checked' },
     usedByOther: 'Used by another business',
     verified: 'Verified',
     notVerified: "Couldn't verify",
@@ -611,12 +897,15 @@ export const copy = {
       paidByLabel: 'Paid from',
       dataLabel: 'Data',
       paidFrom: { assistant: (name: string) => `${name}'s balance`, you: 'Your balance', unknown: 'Unknown' },
-      sourceLabel: 'Source',
+      viaLabel: 'Brought by',
+    via: (helper: string) => `${helper}, which an assistant hired`,
+    sourceLabel: 'Source',
       statusLabel: 'Status',
       fresh: 'Current',
       stale: 'Stale',
       unverified: 'Not confirmed',
     },
+    report: { action: 'Report a problem', done: 'Problem reported', thanks: 'Thanks. We\u2019ve noted the problem with that answer. It counts toward the trust score of whoever answered.', failed: 'We couldn\u2019t send that just now. Please try again.' },
     draftCard: { title: 'Draft client update', waiting: 'Waiting for your review', approved: 'Approved, not sent', dismissed: 'Dismissed', held: 'Held', open: 'Open', dismiss: 'Dismiss', approve: 'Approve' },
     edit: 'Edit',
     copy: 'Copy',
@@ -624,7 +913,7 @@ export const copy = {
 
   // The assistant's own page (PRD §5): Overview, Make changes, Activity, Settings.
   overview: {
-    tabs: { overview: 'Overview', edit: 'Make changes', activity: 'Activity', settings: 'Settings' },
+    tabs: { overview: 'Overview', edit: 'Make changes', activity: 'Activity', built: 'How it\u2019s built', settings: 'Settings' },
     ask: 'Ask it',
     passportTitle: 'Passport',
     purpose: { title: 'What it does', reads: 'Reads', rule: 'Its rule', asksBefore: 'Asks you before', notSet: 'Not set yet', never: 'Nothing: it never acts for you' },
@@ -698,6 +987,12 @@ export function apiMessage(code: string | undefined, kind?: string): string {
       return e.forbidden;
     case 'busy':
       return e.busy;
+    case 'below-trust':
+      return e.belowTrust;
+    case 'over-cap':
+      return e.overCap;
+    case 'mandate-off':
+      return e.mandateOff;
     case 'mode':
       return e.mode;
     case 'rate-limited':

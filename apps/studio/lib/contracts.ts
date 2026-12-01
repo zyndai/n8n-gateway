@@ -165,6 +165,8 @@ export interface SourceReceipt {
   /** A payment was recorded on the network (the record itself stays on the server). */
   paymentRecorded: boolean;
   freshness: Freshness;
+  /** The helper that returned this source, when the assistant did not call the source itself (C13). */
+  via?: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -189,6 +191,20 @@ export interface InboxItem {
   receipts: SourceReceipt[];
   createdAt: string;
   resolvedAt: string | null;
+  /** The @handle of the person who approved it. */
+  approvedBy: string | null;
+  /** Their approval signed with their own Zynd key (C21), or null for an approval made before signing, or one not given. */
+  signed: SignedStamp | null;
+}
+
+/** What a signed approval shows. The signature and the proof itself stay on the server until the person downloads them. */
+export interface SignedStamp {
+  /** The approver's username, as the signed statement says it. */
+  by: string | null;
+  /** When it was signed (ISO), from the Gateway's clock. */
+  at: string;
+  /** First and last characters of the key that signed, to recognise it by. */
+  keyFingerprint: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -209,7 +225,11 @@ export type ActivityType =
   | 'review_created'
   | 'review_approved'
   | 'review_dismissed'
-  | 'published';
+  | 'published'
+  | 'assistant_hired'
+  | 'problem_reported'
+  | 'memory_saved'
+  | 'memory_forgotten';
 
 /** Stored activity. `props` holds ids, statuses and amounts only: never names, prompts or traveller data. */
 export interface ActivityEvent {
@@ -231,6 +251,27 @@ export interface ActivityItemView {
   tone?: 'ok' | 'held' | 'failed' | 'neutral';
   /** Who did it: the person, or another business using a published assistant. */
   source: 'you' | 'other';
+  /** What kind of thing it was, for its icon on the timeline (C23). */
+  kind: FeedKind;
+  /** Proof that goes with it, when there is some: signed with the person's key, sealed sources, or a passport that checked out. */
+  stamp?: FeedStamp;
+}
+
+export type FeedKind = 'run' | 'hire' | 'approval' | 'memory' | 'identity' | 'publish' | 'report' | 'incoming' | 'other';
+export type FeedStamp = 'signed' | 'sealed' | 'checked';
+
+/** What Home's "Today" strip shows (C23). Money is null when the network could not be asked: never zero in its place. */
+export interface TodayView {
+  /** Earned today from other assistants hiring the person's assistants, a decimal string. */
+  inUsd: string | null;
+  /** Paid out today by the person's assistants to helpers and data sources. */
+  outUsd: string | null;
+  /** Answers still being worked on. */
+  working: number;
+  /** Drafts waiting for the person. */
+  waiting: number;
+  /** The newest note in the person's notebook, or null when there is none. */
+  note: { text: string; page: 'about' | 'rules' | 'decisions' | 'suppliers'; demo: boolean } | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -245,6 +286,8 @@ export interface StartRunBody {
 export interface StartRunResponse {
   runId: string;
   reused: boolean;
+  /** The notes from the person's notebook that went to the assistant with this question (exactly those). */
+  recalled?: { id: string; page: 'about' | 'rules' | 'decisions' | 'suppliers'; text: string; demo: boolean }[];
 }
 
 /** A message waiting to be sent after Home hands off to the chat page (kept in sessionStorage). */
@@ -254,4 +297,44 @@ export interface PendingAsk {
   /** The idempotency key; reused on reload so the message is sent once. */
   key: string;
   createdAt: string;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Explore (studio demo C6)
+
+/** One assistant in Explore. Studio-made assistants carry their maker and how often Studio has seen them hired. */
+export interface ExploreCard {
+  entityId: string;
+  name: string;
+  summary: string;
+  category: string;
+  /** Price per use, a decimal string. */
+  priceUsd: string;
+  /** The @handle of the person who made it in Studio. Null for an assistant from elsewhere on the network. */
+  maker: string | null;
+  /** Made in Studio. */
+  studio: boolean;
+  /** The signed-in person made it. */
+  mine: boolean;
+  /** Times Studio has seen it hired, for Studio-made assistants only. Null means "not known", never zero. */
+  hires: number | null;
+  /** The trust score with its reasons, or null when Studio has nothing to base one on. */
+  trust: import('./trust').TrustView | null;
+  /** A staged card (always shown with the Demo data badge, never usable). */
+  demo?: boolean;
+  /** What its passport reads, when Studio has already checked (staged cards only). */
+  passport?: PassportState;
+}
+
+export interface ExploreProfile extends ExploreCard {
+  /** What its maker told Studio it reads, its rule and what it asks before. Only for Studio-made assistants. */
+  purpose: AssistantPurpose | null;
+  /** Whom it has hired, most often first (Studio's own record). */
+  helpers: { entityId: string; name: string | null; hires: number }[];
+  /** The lowest trust the person asked for, when this assistant is below it. Null when it is fine to use. */
+  belowRule: number | null;
+}
+
+export interface ExploreResponse {
+  cards: ExploreCard[];
 }

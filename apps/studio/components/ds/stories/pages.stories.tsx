@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import * as React from 'react';
 import { ArrowLeft, Briefcase, ClipboardCheck, Download, FileText, Home, IdCard, Inbox, Info, LogOut, Mail, MoreHorizontal, Network, Plus, Settings, SquareArrowOutUpRight, Trash2, Wallet2 } from '@/components/icons';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Overview } from '@/components/home/overview';
+import { QueryEnvContext, createQueryClient } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import type { InboxItem, MentionOption } from '@/lib/contracts';
 import { ChatComposer } from '../composer';
@@ -58,6 +60,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 function HomeOverviewPage() {
+  const [client] = React.useState(() => createQueryClient());
   const review = (
     <SectionCard icon={ClipboardCheck} title="Needs your review" id="review">
       <GroupedTable<InboxItem>
@@ -99,7 +102,11 @@ function HomeOverviewPage() {
           <p className="text-small text-muted-foreground">Chat · Overview</p>
           <LiveBadge count={2} />
         </div>
-        <Overview review={review} assistants={assistants} balance={balance} />
+        <QueryClientProvider client={client}>
+          <QueryEnvContext.Provider value={{ mode: 'preview' }}>
+            <Overview review={review} assistants={assistants} balance={balance} />
+          </QueryEnvContext.Provider>
+        </QueryClientProvider>
       </div>
     </Frame>
   );

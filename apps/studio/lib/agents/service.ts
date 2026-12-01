@@ -1,6 +1,7 @@
 // What a person can do with their agents (plan, "Flows" 2 to 6), as one class with its dependencies passed in so
 // every step can be tested against fakes. The developer id always comes from Studio's checked session; an agent id
 // from a request is only ever looked up in that developer's own listings, and only those tagged `zynd-studio`.
+import type { SourceReceipt } from '../contracts';
 import { GatewayError, type DeveloperApi, type GatewayClient, type ListingView, type WalletView } from '../gateway/client';
 import { type StarterOutcome, type Treasury, sendStarterCredit } from '../credit/starter';
 import type { DataSource } from '../env';
@@ -8,8 +9,9 @@ import type { PolicyContext } from '../n8n/policy';
 import { McpError } from '../n8n/mcp';
 import { RelayRefusal, WorkflowRelay, type McpLike } from '../n8n/relay';
 import type { ExecutionReader, WorkflowWriter } from '../n8n/rest';
-import { DEFAULT_STALE_DATA_MINUTES, finalizeReceipts } from '../n8n/receipts';
-import { toolViews, type FoundAgent, type NetCall, type ToolView } from '../network';
+import { DEFAULT_STALE_DATA_MINUTES, finalizeReceipts, freshnessOf, proofSources, type ProofSource } from '../n8n/receipts';
+import type { HelperSources } from '../n8n/helper-sources';
+import { fromMicros, toMicros, toolViews, type FoundAgent, type NetCall, type ToolView } from '../network';
 import type { HelperCard } from '../registry';
 import type { RunView } from '../n8n/runs';
 import type { ActivityItem } from '../types';
@@ -26,6 +28,10 @@ export type AgentErrorCode =
   | 'not-live'
   | 'registration'
   | 'busy'
+  // The person's own rules (trust, daily allowance, mandate): refused before anything is paid.
+  | 'below-trust'
+  | 'over-cap'
+  | 'mandate-off'
   | 'unavailable';
 
 /** A refusal with a code the UI turns into plain words. The message is for logs. */
@@ -78,6 +84,10 @@ export const SUMMARY_MAX = 200;
 const USD = /^\d{1,3}(\.\d{1,6})?$/;
 const CREDIT_COOLDOWN_MS = 30_000;
 
+/** What a one-helper assistant is told to do (C7). Keeps the helper's verdict and sources as they are. */
+export const passOnInstructions = (helperName: string): string =>
+  `You pass the person's request on to ${helperName} and report what it says. Send the request to ${helperName} as the person wrote it. Keep its answer as it is: if it starts with a Verdict line, keep that line first; keep every finding and the source named at the end of each finding, in the same order. Never add facts of your own. If ${helperName} does not answer, say so plainly.`;
+
 /** One person's earlier turns, sent along so a follow-up question makes sense. */
 export interface ChatTurnIn {
   role: 'user' | 'agent';
@@ -86,13 +96,18 @@ export interface ChatTurnIn {
 
 const MESSAGE_MARKER = 'New message from the user:\n';
 
-/** The request text for one chat run: the new message, with the last few turns before it. */
-export function composeRequest(message: string, history: ChatTurnIn[] = []): string {
+/**
+ * The request text for one chat run: the new message, with the last few turns before it, and the notes the person allowed
+ * this assistant to read (one line each). The person's own words are always the part after the marker.
+ */
+export function composeRequest(message: string, history: ChatTurnIn[] = [], notes: string[] = []): string {
   const prior = history
     .slice(-4)
     .map((t) => `${t.role === 'user' ? 'User' : 'You'}: ${String(t.text).slice(0, 600)}`)
     .join('\n');
-  return prior ? `Earlier in this chat:\n${prior}\n\n${MESSAGE_MARKER}${message}` : message;
+  const remembered = notes.length ? `What the person has asked you to remember (use it when it helps, never repeat it back unasked):\n${notes.join('\n')}` : '';
+  const before = [remembered, prior ? `Earlier in this chat:\n${prior}` : ''].filter(Boolean).join('\n\n');
+  return before ? `${before}\n\n${MESSAGE_MARKER}${message}` : message;
 }
 
 /** The person's own words out of a composed request (the part after the earlier turns). */
@@ -128,6 +143,31 @@ export class AgentService {
     }
     if (!listing.tags.includes(STUDIO_TAG)) throw new AgentError('not-found', 'No such agent');
     return listing;
+  }
+
+  /**
+   * Use it (C7): the person's own assistant with exactly one fixed helper, the chosen agent, and nothing else. It passes the
+   * request on and keeps the helper's sources. No builder chat and no paid test here: the first question is the test, and
+   * the dialog told the person what it costs before they confirmed.
+   */
+  async createFromHelper(card: HelperCard): Promise<CreatedAgent & { name: string }> {
+    if (card.inputModes && card.inputModes.length > 0 && !card.inputModes.includes('text/plain')) {
+      throw new AgentError('bad-input', 'That assistant does not take plain text, so Studio cannot pass requests on to it yet');
+    }
+    if (Number(card.priceUsd) > Number(this.deps.maxCallPriceUsd)) throw new AgentError('bad-input', 'That assistant costs more than Studio allows for one use');
+    const created = await this.create();
+    try {
+      const listing = await this.load(created.id);
+      const relay = await this.relayFor(listing);
+      await relay.saveAgent({ instructions: passOnInstructions(card.name), helpers: [{ card, input: 'text' }], sources: [], web: false, network: false });
+      await this.api.updateListing(created.id, { name: card.name.slice(0, NAME_MAX), summary: card.what.slice(0, SUMMARY_MAX) || DEFAULT_SUMMARY });
+      return { ...created, name: card.name };
+    } catch (err) {
+      // Never leave a half-made assistant behind.
+      await this.api.deleteListing(created.id).catch(() => undefined);
+      if (err instanceof RelayRefusal) throw new AgentError(err.problems.length ? 'not-ready' : 'unavailable', err.message, err.problems);
+      throw err;
+    }
   }
 
   /** S2.1: a draft agent with its own wallet, and starter credit when it is due. */
@@ -203,13 +243,13 @@ export class AgentService {
   // --- S3.1: use it in the app ---------------------------------------------------------------
 
   /** Starts one chat run. A live agent runs its published version; anything else runs the draft. */
-  async startChat(id: string, message: string, history: ChatTurnIn[] = []): Promise<{ executionId: string; mode: 'manual' | 'production' }> {
+  async startChat(id: string, message: string, history: ChatTurnIn[] = [], notes: string[] = []): Promise<{ executionId: string; mode: 'manual' | 'production' }> {
     const text = message.trim();
     if (!text || text.length > MESSAGE_MAX) throw new AgentError('bad-input', 'The message is empty or too long');
     const listing = await this.load(id);
     if (!listing.workflowId) throw new AgentError('no-workflow', 'This agent has not been built yet');
     const relay = await this.relayFor(listing);
-    const request = composeRequest(text, history);
+    const request = composeRequest(text, history, notes);
     const mode = listing.status === 'ACTIVE' ? 'production' : 'manual';
     try {
       return { executionId: await relay.startRun(request, mode), mode };
@@ -222,25 +262,67 @@ export class AgentService {
     }
   }
 
+  /** A run as the browser may see it: no signature, no parameters, no hash, no address (see `readChatServer` for the rest). */
   async readChat(id: string, executionId: string): Promise<RunView> {
+    return (await this.readChatServer(id, executionId)).view;
+  }
+
+  /**
+   * The same run, plus what only the server may hold: the signed answers behind its sealed receipts, for the proof pack of an
+   * approval (C21). They are returned beside the view, never inside it, so nothing that is passed on to the browser can carry them.
+   */
+  async readChatServer(id: string, executionId: string): Promise<{ view: RunView; proofSources: ProofSource[] }> {
     if (!/^\d{1,12}$/.test(executionId)) throw new AgentError('bad-input', 'Not a run id');
     const listing = await this.load(id);
     if (!listing.workflowId) throw new AgentError('no-workflow', 'This agent has not been built yet');
     const run = await this.relayOrThrow(listing, (r) => r.readRun(executionId));
-    const { rawReceipts, request, ...view } = run as RunView & { request?: string };
+    const { rawReceipts, rawProofs, helperSources, request, ...view } = run as RunView & { request?: string };
     const calls = await this.priceCalls(view.calls ?? []);
     if (request) view.question = lastMessage(request).slice(0, 400);
-    if (!rawReceipts?.length) return { ...view, calls, receipts: [] };
+    const helpers = await this.checkHelperSources(helperSources ?? []);
+    const via = helpers.receipts;
+    const own = proofSources(rawProofs ?? [], this.deps.dataSources);
+    if (!rawReceipts?.length) return { view: { ...view, calls, receipts: via }, proofSources: [...own, ...helpers.proofs] };
     // The payer address is only used to say whose balance paid, and is dropped here (never reaches the browser).
     const w = await this.api.wallet().catch(() => null);
-    const receipts = finalizeReceipts(rawReceipts, {
-      now: new Date(this.now()),
-      sources: this.deps.dataSources,
-      ownerAddress: w?.payer,
-      assistantAddress: w?.listings.find((l) => l.listingId === id)?.address,
-      staleDataMinutes: this.deps.flightStaleMinutes ?? DEFAULT_STALE_DATA_MINUTES,
-    });
-    return { ...view, calls, receipts };
+    const receipts = [
+      ...finalizeReceipts(rawReceipts, {
+        now: new Date(this.now()),
+        sources: this.deps.dataSources,
+        ownerAddress: w?.payer,
+        assistantAddress: w?.listings.find((l) => l.listingId === id)?.address,
+        staleDataMinutes: this.deps.flightStaleMinutes ?? DEFAULT_STALE_DATA_MINUTES,
+      }),
+      ...via,
+    ];
+    return { view: { ...view, calls, receipts }, proofSources: [...own, ...helpers.proofs] };
+  }
+
+  /**
+   * The signed sources hired helpers returned, each re-checked by the Gateway (free, read-only). A source that passes becomes a
+   * receipt "via <helper>"; one that fails is kept too, marked unverified, so a tampered answer holds the draft for review.
+   * A source the Gateway cannot be asked about leaves no receipt: no check was made, so there is no seal and no accusation.
+   */
+  private async checkHelperSources(found: readonly HelperSources[]): Promise<{ receipts: SourceReceipt[]; proofs: ProofSource[] }> {
+    const out: SourceReceipt[] = [];
+    const proofs: ProofSource[] = [];
+    for (const h of found) {
+      for (const src of h.sources) {
+        let check: Awaited<ReturnType<DeveloperApi['verifyAttestation']>>;
+        try {
+          check = await this.api.verifyAttestation({ listingUrl: src.listingUrl, operation: src.operation, parameters: src.parameters, attestation: src.attestation });
+        } catch {
+          continue;
+        }
+        const verified = check.verified && check.requestHashMatches;
+        const signedAt = check.signedAt ?? new Date(Number(src.attestation.timestamp) * 1000).toISOString();
+        const now = new Date(this.now());
+        const fresh = freshnessOf({ verified, signedAt, dataUpdatedAt: null }, { now, staleDataMinutes: this.deps.flightStaleMinutes ?? DEFAULT_STALE_DATA_MINUTES });
+        out.push({ source: src.label, provider: 'AirnodeHub', operation: src.operation, verified, signedAt, dataUpdatedAt: null, checkedAt: now.toISOString(), amountUsd: toMicros(src.paidUsd) > 0 ? fromMicros(toMicros(src.paidUsd)) : null, paidBy: 'unknown', paymentRecorded: false, freshness: fresh, via: h.helper });
+        if (verified) proofs.push({ source: src.label, via: h.helper, listingUrl: src.listingUrl, operation: src.operation, parameters: src.parameters, attestation: src.attestation });
+      }
+    }
+    return { receipts: out, proofs };
   }
 
   /**
@@ -406,10 +488,37 @@ export class AgentService {
     return [...mine, ...hires].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   }
 
-  /** Earnings of one agent (settled payments of completed inbound calls). */
-  async earnings(): Promise<Map<string, string>> {
-    const totals = await this.api.analytics({ days: 365 });
+  /** Earnings of one agent (settled payments of completed inbound calls), over the last `days` UTC days (default a year). */
+  async earnings(days = 365): Promise<Map<string, string>> {
+    const totals = await this.api.analytics({ days });
     return new Map(totals.filter((t) => t.listingId).map((t) => [t.listingId as string, t.revenueUsd]));
   }
 
+  /**
+   * The person's whole day in money (C23): what came in from other assistants hiring theirs, and what their assistants paid on, over
+   * today in UTC. The same two readings the earnings coin makes for one assistant, added up. A reading that could not be made is
+   * null: it is never shown as zero.
+   */
+  async today(): Promise<{ inUsd: string | null; outUsd: string | null }> {
+    const now = new Date(this.now());
+    const since = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const [totals, out] = await Promise.allSettled([this.api.analytics({ days: 1 }), this.api.listTasks({ direction: 'OUTBOUND', limit: 100 })]);
+    return {
+      inUsd: totals.status === 'fulfilled' ? fromMicros(totals.value.reduce((n, t) => n + toMicros(t.revenueUsd), 0)) : null,
+      outUsd: out.status === 'fulfilled' ? fromMicros(out.value.filter((t) => t.status === 'COMPLETED' && Date.parse(t.createdAt) >= since).reduce((n, t) => n + toMicros(t.paymentUsd), 0)) : null,
+    };
+  }
+
+  /**
+   * One assistant's day (C8): what came in from other assistants hiring it, and what it paid on to its own helpers, over the
+   * last `days` UTC days. Both are read from the Gateway's own records; nothing is estimated.
+   */
+  async earningsDay(id: string, days = 1): Promise<{ incomeUsd: string; spentUsd: string }> {
+    await this.load(id);
+    const since = Date.UTC(new Date(this.now()).getUTCFullYear(), new Date(this.now()).getUTCMonth(), new Date(this.now()).getUTCDate() - (days - 1));
+    const [totals, out] = await Promise.all([this.api.analytics({ days, listingId: id }), this.api.listTasks({ listingId: id, direction: 'OUTBOUND', limit: 200 }).catch(() => [])]);
+    const incomeUsd = totals.find((t) => t.listingId === id)?.revenueUsd ?? '0';
+    const spentMicros = out.filter((t) => t.status === 'COMPLETED' && Date.parse(t.createdAt) >= since).reduce((n, t) => n + toMicros(t.paymentUsd), 0);
+    return { incomeUsd, spentUsd: fromMicros(spentMicros) };
+  }
 }

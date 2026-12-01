@@ -9,6 +9,8 @@ export interface AccountRow {
   developerId: string | null;
   handle: string | null;
   returning: boolean;
+  /** The lowest trust score the person will use an assistant at. Null: no rule. */
+  minTrust: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +25,7 @@ const toRow = (r: Raw): AccountRow => ({
   developerId: r.developer_id as string | null,
   handle: r.handle as string | null,
   returning: r.returning_user === 1,
+  minTrust: r.min_trust === null || r.min_trust === undefined ? null : Number(r.min_trust),
   createdAt: r.created_at as string,
   updatedAt: r.updated_at as string,
 });
@@ -44,6 +47,13 @@ export class Accounts {
     return r ? toRow(r) : null;
   }
 
+  /** The guided account behind a Gateway-authenticated Studio key. Ambiguous mappings cannot authorize a hire. */
+  byDeveloper(developerId: string): AccountRow | null {
+    const rows = this.db.prepare("SELECT * FROM account WHERE developer_id = ? AND experience = 'guided' AND stage = 'done' LIMIT 2").all(developerId) as Raw[];
+    const [row, duplicate] = rows;
+    return row && !duplicate ? toRow(row) : null;
+  }
+
   /** The row for this person, created at stage `choose` on first sight. */
   ensure(userId: string): AccountRow {
     const t = this.now();
@@ -51,11 +61,15 @@ export class Accounts {
     return this.get(userId) as AccountRow;
   }
 
-  private update(userId: string, set: Partial<Record<'experience' | 'stage' | 'display_name' | 'developer_id' | 'handle' | 'returning_user', string | number | null>>): AccountRow {
+  private update(userId: string, set: Partial<Record<'experience' | 'stage' | 'display_name' | 'developer_id' | 'handle' | 'returning_user' | 'min_trust', string | number | null>>): AccountRow {
     const keys = Object.keys(set);
     const sql = `UPDATE account SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE user_id = ?`;
     this.db.prepare(sql).run(...keys.map((k) => set[k as keyof typeof set] as string | number | null), this.now(), userId);
     return this.get(userId) as AccountRow;
+  }
+
+  setMinTrust(userId: string, min: number | null): AccountRow {
+    return this.update(userId, { min_trust: min });
   }
 
   /** The person chose Developer: nothing is provisioned, ever (the developer preview is static). */

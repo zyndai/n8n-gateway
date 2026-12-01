@@ -1,11 +1,25 @@
 import type { IdentityResult } from '@/lib/contracts';
-import { GatewayError, type DeveloperApi, type GatewayClient, type ListingPatch, type ListingTotals, type ListingView, type NewListingBody, type ProvisionedDeveloper, type TaskView, type WalletView } from '@/lib/gateway/client';
+import type { NetworkRecord } from '@/lib/track';
+import { GatewayError, type ApprovalCheck, type ApprovalRequest, type DeveloperApi, type SignedApproval, type GatewayClient, type ListingPatch, type ListingTotals, type ListingView, type NewListingBody, type ProvisionedDeveloper, type TaskView, type WalletView } from '@/lib/gateway/client';
 
 /** An in-memory Gateway for one developer: listings, wallets, tasks and analytics. */
 export class FakeGateway implements GatewayClient {
   listings: ListingView[] = [];
   tasks: TaskView[] = [];
+  entityIdentity = new Map<string, IdentityResult | GatewayError>();
+  entityChecks: { entityId: string; card: Record<string, unknown> }[] = [];
+  attestationChecks: unknown[] = [];
+  attestationResult: { verified: boolean; requestHashMatches: boolean; signedAt: string | null } = { verified: true, requestHashMatches: true, signedAt: null };
   totals: ListingTotals[] = [];
+  /** The network's own counts for agents it hosts (C19), by network ID. */
+  records: Record<string, NetworkRecord> = {};
+  recordCalls: string[][] = [];
+  recordsFail = false;
+  /** Approvals (C21): what was asked to be signed, and what signing does. */
+  signRequests: ApprovalRequest[] = [];
+  signFails: GatewayError | null = null;
+  approvedAt = '2026-12-01T10:00:00.000Z';
+  approvalCheck: ApprovalCheck = { signatureValid: true, keyBindsDeveloper: true, registryKeyMatches: true, valid: true };
   /** What `activateListing` leaves the listing as. */
   activateAs = 'ACTIVE';
   walletFails = false;
@@ -112,6 +126,32 @@ export class FakeGateway implements GatewayClient {
         if (r instanceof GatewayError) throw r;
         return r;
       },
+      verifyEntity: async (entityId, card) => {
+        this.entityChecks.push({ entityId, card });
+        const r = this.entityIdentity.get(entityId);
+        if (!r) throw new GatewayError('not found', 404, 'NOT_FOUND');
+        if (r instanceof GatewayError) throw r;
+        return r;
+      },
+      verifyAttestation: async (req) => {
+        this.attestationChecks.push(req);
+        return this.attestationResult;
+      },
+      entityRecords: async (ids) => {
+        this.recordCalls.push([...ids]);
+        if (this.recordsFail) throw new GatewayError('records down', 502, 'GATEWAY_UNAVAILABLE');
+        return Object.fromEntries(ids.filter((id) => this.records[id]).map((id) => [id, this.records[id] as NetworkRecord]));
+      },
+      signApproval: async (req): Promise<SignedApproval> => {
+        this.signRequests.push(req);
+        if (this.signFails) throw this.signFails;
+        return {
+          statement: { v: 1, kind: 'zynd.approval', decision: 'approved', developerId: developerId, handle: 'priya', assistantId: req.assistantId, assistantName: req.assistantName, ...(req.entityId ? { entityId: req.entityId } : {}), runId: req.runId, contentHash: req.contentHash, approvedAt: this.approvedAt },
+          signature: 'ed25519:c2ln',
+          publicKey: 'ed25519:a2V5',
+        };
+      },
+      verifyApproval: async () => this.approvalCheck,
       listApiKeys: async () => this.apiKeys.map((k) => ({ id: k.id, name: k.name, keyPrefix: k.keyPrefix, permissions: k.permissions, spendCapUsd: k.spendCapUsd, expiresAt: k.expiresAt, revokedAt: k.revokedAt })),
       createApiKey: async (b) => {
         this.keyCalls.push(`create ${b.name}`);

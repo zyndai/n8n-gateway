@@ -4,6 +4,7 @@ import type { IdentityResult, PassportState } from './contracts';
 import { copy } from './copy';
 import { timeAgo } from './format';
 import type { Evidence } from '@/components/ds';
+import { identiconSeed } from './identicon';
 
 /** The state of a passport. An assistant that is not published is a draft whatever else is known. */
 export function passportState(kind: 'owner' | 'agent', result: IdentityResult | null | undefined, opts: { published?: boolean; checking?: boolean } = {}): PassportState {
@@ -26,9 +27,9 @@ export function passportExplanation(kind: 'owner' | 'agent', result: IdentityRes
 }
 
 /** The checks in plain words. A check whose name is unknown is left out rather than shown raw. */
-export function passportChecks(result: IdentityResult | null | undefined): { label: string; ok: boolean }[] {
+export function passportChecks(result: IdentityResult | null | undefined, whose: 'mine' | 'other' = 'mine'): { label: string; ok: boolean }[] {
   return (result?.checks ?? []).flatMap((c) => {
-    const label = copy.passports.checkLabels[c.name];
+    const label = (whose === 'other' ? copy.passports.checkLabelsOther : copy.passports.checkLabels)[c.name];
     return label ? [{ label, ok: c.ok }] : [];
   });
 }
@@ -43,4 +44,91 @@ export function passportEvidence(result: IdentityResult | null | undefined, ids:
   if (network) out.push({ label: d.networkId, value: network });
   if (result?.subject.keyFingerprint) out.push({ label: d.keyPrint, value: result.subject.keyFingerprint });
   return out;
+}
+
+// ------------------------------------------------------------------------------------------------ Passport v2 (C1)
+
+export type PassportKind = 'person' | 'assistant';
+
+/** Everything the passport card shows, in one shape, so the four sizes cannot disagree. */
+export interface PassportView {
+  kind: PassportKind;
+  name: string;
+  /** The person's own @handle, or the @handle of the assistant's owner. */
+  handle: string;
+  /** ISO time: when the account was made (people) or the assistant was created. */
+  issuedAt: string | null;
+  /** Only ever set for something that is on the network. A draft never has one. */
+  networkId: string | null;
+  draft: boolean;
+  state: PassportState;
+  /** What the picture is drawn from. */
+  seed: string;
+  /** The machine strip along the bottom. */
+  strip: string;
+  explanation: string | null;
+  checkedAt: string | null;
+  checks: { label: string; ok: boolean }[];
+  evidence: Evidence[];
+}
+
+/** ASCII letters and digits only, upper case: accents fold to their letter, everything else becomes a filler. */
+function stripText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '<');
+}
+
+export const STRIP_LENGTH = 44;
+
+/** The machine-readable line at the foot of a passport: type, name, then the ID (or DRAFT). Always 44 characters. */
+export function mrz(p: { kind: PassportKind; name: string; networkId: string | null; draft: boolean }): string {
+  const lead = p.kind === 'person' ? 'P<ZYND' : 'A<ZYND';
+  const name = stripText(p.name).replace(/^<+|<+$/g, '');
+  const tail = p.draft || !p.networkId ? 'DRAFT' : stripText(p.networkId.replace(/^zns:/i, '')).replace(/<+/g, '').slice(0, 16);
+  const line = `${lead}${name}<<${tail}`;
+  return line.length >= STRIP_LENGTH ? line.slice(0, STRIP_LENGTH) : line.padEnd(STRIP_LENGTH, '<');
+}
+
+/**
+ * Builds what a passport shows from a real identity result. A draft never carries a network ID and never reads as
+ * verified, whatever else was passed in.
+ */
+export function passportView(input: {
+  kind: PassportKind;
+  name: string;
+  handle: string;
+  issuedAt?: string | null;
+  result?: IdentityResult | null;
+  state: PassportState;
+  /** The person's Zynd ID, or the assistant's Draft ID. */
+  id: string;
+  /** The assistant's network ID, if it has one. */
+  networkId?: string | null;
+  explanation?: string | null;
+  /** Whose assistant it is: the wording of the checks changes ("you signed for it" is only true of your own). */
+  whose?: 'mine' | 'other';
+  now?: number;
+}): PassportView {
+  const draft = input.state === 'draft';
+  const networkId = draft ? null : (input.networkId ?? input.result?.subject.networkId ?? (input.kind === 'person' ? input.id : null));
+  const owner = input.kind === 'person';
+  const evidence = passportEvidence(input.result, owner ? { zyndId: input.id } : { draftId: input.id, ...(networkId ? { networkId } : {}) });
+  return {
+    kind: input.kind,
+    name: input.name,
+    handle: input.handle,
+    issuedAt: input.issuedAt ?? null,
+    networkId,
+    draft,
+    state: input.state,
+    seed: identiconSeed({ fingerprint: input.result?.subject.keyFingerprint, zyndId: owner ? input.id : networkId, draftId: draft ? input.id : undefined }),
+    strip: mrz({ kind: input.kind, name: input.name, networkId, draft }),
+    explanation: input.explanation ?? null,
+    checkedAt: input.result?.checkedAt ?? null,
+    checks: passportChecks(input.result, input.whose),
+    evidence: draft ? evidence.filter((e) => e.label !== copy.ds.passport.networkId) : evidence,
+  };
 }

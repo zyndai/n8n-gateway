@@ -2,6 +2,7 @@
 // else with a short Session JWT for one developer. The developer id always comes from Studio's own checked
 // session, never from a request, so one user cannot name another.
 import type { IdentityResult } from '../contracts';
+import type { NetworkRecord } from '../track';
 import { mintSessionToken } from './token';
 
 export class GatewayError extends Error {
@@ -159,6 +160,59 @@ export interface DeveloperApi {
   verifyOwner(): Promise<IdentityResult>;
   /** One assistant's passport check (DESIGN §5.2). `not_published` for a draft. */
   verifyAgent(listingId: string): Promise<IdentityResult>;
+  /** Any agent's passport, from the public card Studio fetched (docs/studio-demo C14). Read-only. */
+  verifyEntity(entityId: string, card: Record<string, unknown>): Promise<IdentityResult>;
+  /** A helper's signed AirnodeHub answer, re-checked against the signer its listing publishes now (C13). Read-only, free. */
+  verifyAttestation(req: { listingUrl: string; operation: string; parameters?: Record<string, unknown>; attestation: Record<string, unknown> }): Promise<AttestationCheck>;
+  /** The network's own counts for these agents, those it hosts only (C19). Read-only; at most 24 at a time. */
+  entityRecords(entityIds: string[]): Promise<Record<string, NetworkRecord>>;
+  /** Signs the person's approval with their own key (C21). The Gateway adds who and when. */
+  signApproval(req: ApprovalRequest): Promise<SignedApproval>;
+  /** Re-checks a signed approval, and asks the registry whether it lists the same key (C21). Read-only. */
+  verifyApproval(signed: SignedApproval): Promise<ApprovalCheck>;
+}
+
+export interface AttestationCheck {
+  verified: boolean;
+  requestHashMatches: boolean;
+  signedAt: string | null;
+}
+
+/** What Studio asks the Gateway to sign for an approval (C21). */
+export interface ApprovalRequest {
+  assistantId: string;
+  assistantName: string;
+  entityId?: string;
+  runId: string;
+  /** SHA-256, in hex, of the proof pack's body. */
+  contentHash: string;
+}
+
+/** An approval signed with the person's own key. Whoever holds this can check it without Studio. */
+export interface SignedApproval {
+  statement: {
+    v: 1;
+    kind: 'zynd.approval';
+    decision: 'approved';
+    developerId: string;
+    handle?: string;
+    assistantId: string;
+    assistantName: string;
+    entityId?: string;
+    runId: string;
+    contentHash: string;
+    approvedAt: string;
+  };
+  signature: string;
+  publicKey: string;
+}
+
+export interface ApprovalCheck {
+  signatureValid: boolean;
+  keyBindsDeveloper: boolean;
+  /** Null when the registry could not be asked. */
+  registryKeyMatches: boolean | null;
+  valid: boolean;
 }
 
 export interface GatewayClient {
@@ -211,6 +265,14 @@ export function createGatewayClient(cfg: GatewayConfig, fetchImpl: typeof fetch 
         wallet: () => call('GET', '/wallet'),
         verifyOwner: () => call('POST', '/identity/verify', {}),
         verifyAgent: (id) => call('POST', `/listings/${encodeURIComponent(id)}/identity/verify`, {}),
+        verifyEntity: (entityId, card) => call('POST', '/identity/verify-entity', { entityId, card }),
+        verifyAttestation: async (req) => {
+          const out = await call<{ verified?: unknown; requestHashMatches?: unknown; signedAt?: unknown }>('POST', '/attestations/verify', req);
+          return { verified: out.verified === true, requestHashMatches: out.requestHashMatches === true, signedAt: typeof out.signedAt === 'string' ? out.signedAt : null };
+        },
+        entityRecords: async (entityIds) => (await call<{ records: Record<string, NetworkRecord> }>('POST', '/entities/record', { entityIds })).records ?? {},
+        signApproval: (req) => call('POST', '/approvals/sign', req),
+        verifyApproval: (signed) => call('POST', '/approvals/verify', signed),
       };
     },
   };

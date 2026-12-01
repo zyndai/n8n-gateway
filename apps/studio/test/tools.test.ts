@@ -109,9 +109,10 @@ describe('builder tools', () => {
     it('shows the card with prices Studio looked up, adds the cost itself, and saves name, description and price', async () => {
       const out = await call('update_preview', { name: 'Supplier Check', description: 'Checks a new supplier before you pay.', helper_ids: [CHECK.entityId, WALLET.entityId], data_sources: ['Briefpixel news'], suggested_price_usd: '0.15' });
       expect(out).toEqual({ shown: true, cost_per_use_usd: '0.090000' });
-      expect(preview()).toMatchObject({ name: 'Supplier Check', does: 'Checks a new supplier before you pay.', costUsd: '0.090000', suggestedPriceUsd: '0.15' });
+      expect(preview()).toMatchObject({ name: 'Supplier Check', does: 'Checks a new supplier before you pay.', costUsd: '0.090000', suggestedPriceUsd: '0.25' });
       expect(preview()?.helpers.map((h) => [h.name, h.priceUsd])).toEqual([['Counterparty Check', '0.05'], ['Wallet Risk Screener', '0.03'], ['Briefpixel news', '0.01']]);
-      expect(saved).toEqual([{ name: 'Supplier Check', summary: 'Checks a new supplier before you pay.', priceUsd: '0.15' }]);
+      // Studio works the price out itself: $0.09 of helpers x 2.5 = $0.225, rounded up to the next $0.05. The model's own number is not used.
+      expect(saved).toEqual([{ name: 'Supplier Check', summary: 'Checks a new supplier before you pay.', priceUsd: '0.25' }]);
       expect(listing.name).toBe('Supplier Check');
     });
     it('never takes a price from the model: an id it did not find is refused', async () => {

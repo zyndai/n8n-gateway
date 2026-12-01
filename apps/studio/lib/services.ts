@@ -6,15 +6,19 @@ import { createGatewayClient } from './gateway/client';
 import { N8nMcp } from './n8n/mcp';
 import { restExecutionReader, restWorkflowWriter } from './n8n/rest';
 import { OpenAIClient } from './openai';
+import { EntityChecker } from './entity-check';
 import { Registry } from './registry';
 import type { RunsDeps } from './runs';
 import type { StudioSession } from './session-cookie';
 import { getStore } from './store/server';
+import type { NetworkRecord } from './track';
 
 /** Process-wide pieces: they keep a session or a cache, so they are built once. */
 interface Shared {
   mcp: N8nMcp;
   registry: Registry;
+  /** Passport checks of other agents, kept for 10 minutes (C14). */
+  entities: EntityChecker;
   openai: OpenAIClient;
   deps: Omit<AgentServiceDeps, 'gateway'>;
   gateway: ReturnType<typeof createGatewayClient>;
@@ -81,6 +85,7 @@ function build(): Shared {
   return {
     mcp,
     registry,
+    entities: new EntityChecker({ registry }),
     openai: new OpenAIClient({ apiKey: b.openAiApiKey }),
     deps,
     gateway,
@@ -104,10 +109,50 @@ export function agentsFor(session: StudioSession): AgentService {
 
 /** What starting and reading runs needs for one signed-in person: Studio's store and their agent service. */
 export function runsFor(session: StudioSession): RunsDeps {
-  return { store: getStore(), agents: agentsFor(session) };
+  const s = services();
+  const gateway = s.gateway.as(session.did);
+  return { store: getStore(), agents: agentsFor(session), checkPassport: (entityId) => s.entities.check(entityId, gateway) };
 }
 
 /** The Gateway scoped to one signed-in person (identity checks, wallet, tasks). */
 export function gatewayAs(session: StudioSession) {
   return services().gateway.as(session.did);
+}
+
+/** How long the network's counts for an agent are kept before they are asked for again. */
+const RECORD_TTL_MS = 5 * 60_000;
+const records = new Map<string, { at: number; record: NetworkRecord | null }>();
+
+/**
+ * The network's counts for these agents, as the signed-in person (C19). An agent the network does not host is remembered as
+ * "no record" for the same time, so Explore does not ask again for every card. A failure is not remembered.
+ */
+async function networkRecords(session: StudioSession, entityIds: string[], now = Date.now()): Promise<Record<string, NetworkRecord>> {
+  const wanted = [...new Set(entityIds)];
+  const stale = wanted.filter((id) => {
+    const hit = records.get(id);
+    return !hit || now - hit.at >= RECORD_TTL_MS;
+  });
+  if (stale.length > 0) {
+    const got = await gatewayAs(session).entityRecords(stale);
+    for (const id of stale) records.set(id, { at: now, record: got[id] ?? null });
+    if (records.size > 2000) for (const k of [...records.keys()].slice(0, 500)) records.delete(k);
+  }
+  const out: Record<string, NetworkRecord> = {};
+  for (const id of wanted) {
+    const r = records.get(id)?.record;
+    if (r) out[id] = r;
+  }
+  return out;
+}
+
+/** What Explore reads: the registry, Studio's own record, the network's counts and the last passport checks of other agents. */
+export function exploreDeps(session?: StudioSession): import('./explore').ExploreDeps {
+  const s = services();
+  return {
+    registry: s.registry,
+    store: getStore(),
+    checkedPassport: (entityId) => s.entities.cached(entityId),
+    ...(session ? { networkRecords: (ids: string[]) => networkRecords(session, ids) } : {}),
+  };
 }

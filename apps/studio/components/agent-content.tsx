@@ -10,7 +10,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { useAssistant, useBalances } from '@/lib/queries';
 import type { BuilderMode } from '@/lib/types';
 
-const TABS: AssistantTab[] = ['overview', 'edit', 'activity', 'settings'];
+const TABS: AssistantTab[] = ['overview', 'edit', 'activity', 'built', 'settings'];
 
 export function AgentContent({ id, tab, handle, mode }: { id: string; tab: string | undefined; handle: string; mode: BuilderMode }) {
   const { status, assistant } = useAssistant(id);

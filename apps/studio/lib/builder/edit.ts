@@ -133,6 +133,8 @@ export function helperNode(name: string, h: { entityId: string; what: string; pr
         ? { inputType: 'json', inputJson: fromAi('input', `A JSON object for ${name}${fields ? ` with the fields ${fields}` : ''}`) }
         : { inputType: 'text', inputText: fromAi('request', `What to ask ${name}, in plain words`) }),
       maxPaymentUsd: h.priceUsd,
+      // The Gateway checks the helper's passport before sending or paying anything (C20).
+      requireVerified: true,
       payFrom: 'listing',
       payFromListingId: env.listingId,
     },
@@ -200,6 +202,8 @@ export function hireNode(name: string, env: ToolNodeEnv, position: [number, numb
       inputType: 'text',
       inputText: fromAi('request', 'What to ask the agent, in plain words'),
       maxPaymentUsd: RUNTIME_HIRE_MAX_USD,
+      // Whoever the AI picks is only hired if their passport verifies: the Gateway checks before it sends or pays (C20).
+      requireVerified: true,
       payFrom: 'listing',
       payFromListingId: env.listingId,
     },

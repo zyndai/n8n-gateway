@@ -194,6 +194,7 @@ export function renderTemplate(i: TemplateInput): string {
       agentId: ${lit(h.entityId)},
       ${input},
       maxPaymentUsd: ${lit(h.maxPriceUsd)},
+      requireVerified: true,
       payFrom: 'listing',
       payFromListingId: ${lit(i.listingId)}
     },

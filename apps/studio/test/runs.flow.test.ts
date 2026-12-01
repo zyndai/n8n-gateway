@@ -38,6 +38,10 @@ class FakeAgents {
     void runId;
     return this.run;
   }
+  proofSources: import('../lib/n8n/receipts').ProofSource[] = [];
+  async readChatServer(id: string, runId: string) {
+    return { view: await this.readChat(id, runId), proofSources: this.proofSources };
+  }
 }
 
 const finished = (receipts: SourceReceipt[], answer = 'BA 117 is delayed 45 minutes.\n\nDraft update: "Hi Sam…"', question = 'Is BA 117 on 7 July on time?'): RunView => ({
@@ -137,6 +141,16 @@ describe('readRun: reading never pays', () => {
     expect(out).toMatchObject({ status: 'running', receipts: [], calls: [] });
     expect(agents.starts).toHaveLength(0);
     expect(store.inbox.list(U)).toEqual([]);
+  });
+
+  it('keeps the signed answers with the review item for its proof pack, and sends none of them to the browser (C21)', async () => {
+    await startRun(deps, U, L, KEY, 'q');
+    agents.run = finished([receiptCurrent]);
+    agents.proofSources = [{ source: 'Flight status', listingUrl: 'https://airnodes.api3.org/aerodatabox/', operation: 'flightStatusOnDate', parameters: { searchParam: 'BA117' }, attestation: { airnode: 'a', requestHash: `0x${'1'.repeat(64)}`, timestamp: '1783432920', data: '{"x":1}', signature: `0x${'2'.repeat(130)}` } }];
+    const out = await readRun(deps, U, L, '201');
+    expect(JSON.stringify(out)).not.toMatch(/signature|requestHash|"attestation"|searchParam/);
+    expect(store.inbox.proofSourcesOf(U, out.inboxItemId as string)).toEqual(agents.proofSources);
+    expect(JSON.stringify(store.inbox.get(U, out.inboxItemId as string))).not.toMatch(/signature|requestHash|"attestation"|searchParam/);
   });
 
   it('a finished run with a current receipt and an approval step adds ONE review item, however often it is read', async () => {
@@ -262,5 +276,121 @@ describe('small helpers', () => {
     expect(heldReason([])).toBeNull();
     expect(heldReason([receiptCurrent, receiptStale])).toBe('stale_source');
     expect(heldReason([receiptUnverified, receiptStale])).toBe('unverified_source');
+  });
+});
+
+describe('the mandate and the daily allowance (C11)', () => {
+  const NOW = Date.parse('2026-12-01T15:00:00Z');
+  const clocked = (): RunsDeps => ({ ...deps, now: () => NOW });
+  const sign = (cap = 2_000_000, pages: ('about' | 'rules' | 'decisions' | 'suppliers')[] = []) => store.mandates.sign(U, { listingId: L, targetEntity: 'zns:aaa', dailyCapMicros: cap, pages });
+  const spend = (n: number, micros: number, at = '2026-12-01T09:00:00Z') => {
+    const key = `spent-${n}-${micros}-${at}`;
+    store.db.prepare('INSERT INTO run_request (user_id, idem_key, listing_id, run_id, created_at, cost_micros) VALUES (?, ?, ?, ?, ?, ?)').run(U, key, L, `r${n}`, at, micros);
+  };
+
+  it('with no mandate there is no allowance to check, so older assistants run as before', async () => {
+    spend(1, 99_000_000);
+    await startRun(clocked(), U, L, KEY, 'Is BA 117 on time?');
+    expect(agents.starts).toHaveLength(1);
+  });
+  it('refuses at the exact boundary: one micro-dollar under is allowed, the cap itself is not', async () => {
+    sign(2_000_000);
+    spend(1, 1_999_999);
+    await startRun(clocked(), U, L, KEY, 'first');
+    expect(agents.starts).toHaveLength(1);
+    spend(2, 1);
+    await expect(startRun(clocked(), U, L, 'b2c3d4e5-f6a7-4811-8899-aabbccddeeff', 'second')).rejects.toMatchObject({ code: 'over-cap' });
+    expect(agents.starts).toHaveLength(1);
+  });
+  it('counts only today: yesterday\'s spend is forgotten, and other assistants\' spend is theirs', async () => {
+    sign(1_000_000);
+    spend(1, 5_000_000, '2026-11-30T23:59:59Z');
+    store.db.prepare("INSERT INTO run_request (user_id, idem_key, listing_id, run_id, created_at, cost_micros) VALUES (?, 'other-1234', 'another-listing', 'rx', '2026-12-01T09:00:00Z', 9000000)").run(U);
+    await startRun(clocked(), U, L, KEY, 'still fine');
+    expect(agents.starts).toHaveLength(1);
+  });
+  it('a paused or revoked mandate is refused before anything is started, and the key can be used again', async () => {
+    sign();
+    store.mandates.setState(U, L, 'paused');
+    await expect(startRun(clocked(), U, L, KEY, 'x')).rejects.toMatchObject({ code: 'mandate-off' });
+    store.mandates.setState(U, L, 'active');
+    await startRun(clocked(), U, L, KEY, 'x');
+    expect(agents.starts).toHaveLength(1);
+    store.mandates.revoke(U, L);
+    await expect(startRun(clocked(), U, L, 'c3d4e5f6-a7b8-4911-8899-aabbccddeeff', 'y')).rejects.toMatchObject({ code: 'mandate-off' });
+  });
+  it('saves what a run cost when it is first seen finished', async () => {
+    const { runId } = await startRun(clocked(), U, L, KEY, 'q');
+    agents.run = { ...finished([]), costUsd: '0.250000' };
+    await readRun(clocked(), U, L, runId);
+    await readRun(clocked(), U, L, runId);
+    expect(store.runRequests.spentSince(U, L, '2000-01-01T00:00:00Z')).toBe(250_000);
+  });
+  it('records each helper that was hired, once per run', async () => {
+    const { runId } = await startRun(clocked(), U, L, KEY, 'q');
+    agents.run = { ...finished([]), calls: [{ id: 'h1', kind: 'hire', tool: 'Hire', state: 'done', agentId: 'zns:cp', paidUsd: '0.050000' }, { id: 'h2', kind: 'hire', tool: 'Hire', state: 'failed', agentId: 'zns:no' }] };
+    await readRun(clocked(), U, L, runId);
+    await readRun(clocked(), U, L, runId);
+    expect(store.activity.hiresOf('zns:cp')).toBe(1);
+    expect(store.activity.hiresOf('zns:no')).toBe(0);
+  });
+});
+
+describe('the notebook in a run (C12)', () => {
+  const sign = (pages: ('about' | 'rules' | 'decisions' | 'suppliers')[]) => store.mandates.sign(U, { listingId: L, targetEntity: 'zns:aaa', dailyCapMicros: 5_000_000, pages });
+  const note = (page: 'about' | 'rules' | 'decisions' | 'suppliers', text: string, state: 'saved' | 'proposed' = 'saved') => store.memory.add(U, { page, text, source: 'you', state });
+  const seen = () => (agents as unknown as { notes: string[][] }).notes;
+  beforeEach(() => {
+    (agents as unknown as { notes: string[][] }).notes = [];
+    const real = agents.startChat.bind(agents);
+    agents.startChat = (async (id: string, message: string, _history?: unknown, notes: string[] = []) => {
+      (agents as unknown as { notes: string[][] }).notes.push(notes);
+      return real(id, message);
+    }) as never;
+  });
+
+  it('sends only saved notes on pages the mandate allows', async () => {
+    sign(['rules']);
+    note('rules', 'Never pay a new supplier on day one');
+    note('about', 'I run a small import business');
+    note('rules', 'A proposed rule nobody agreed to', 'proposed');
+    const forgotten = note('rules', 'A rule I changed my mind about');
+    store.memory.forget(U, forgotten.id);
+    const out = await startRun(deps, U, L, KEY, 'Check Acme');
+    expect(seen()[0]).toEqual(['- Never pay a new supplier on day one']);
+    expect(out.recalled?.map((n) => n.text)).toEqual(['Never pay a new supplier on day one']);
+  });
+  it('sends nothing without a mandate, and a revoked one stops the run before notes could go anywhere', async () => {
+    note('rules', 'A saved rule');
+    const a = await startRun(deps, U, L, KEY, 'one');
+    expect(seen()[0]).toEqual([]);
+    expect(a.recalled).toBeUndefined();
+    sign(['rules']);
+    store.mandates.revoke(U, L);
+    await expect(startRun(deps, U, L, 'd4e5f6a7-b8c9-4a11-8899-aabbccddeeff', 'two')).rejects.toMatchObject({ code: 'mandate-off' });
+    expect(seen()).toHaveLength(1);
+  });
+  it('takes the "Remember:" line out of the answer and proposes it, once, without saving it', async () => {
+    sign(['decisions']);
+    const { runId } = await startRun(deps, U, L, KEY, 'q');
+    agents.run = finished([], 'Verdict: Hold — wallet changed.\n\nRemember: Acme changed its bank wallet in December.');
+    const a = await readRun(deps, U, L, runId);
+    const b = await readRun(deps, U, L, runId);
+    expect(a.answer).toBe('Verdict: Hold — wallet changed.');
+    expect(a.answer).not.toMatch(/remember/i);
+    expect(a.proposal).toMatchObject({ page: 'decisions', text: 'Acme changed its bank wallet in December.' });
+    expect(b.proposal?.id).toBe(a.proposal?.id);
+    expect(store.memory.list(U, ['saved'])).toHaveLength(0);
+    expect(store.memory.list(U, ['proposed'])).toHaveLength(1);
+  });
+  it('strips the line even when it will not be proposed (a paused mandate)', async () => {
+    const { runId } = await startRun(deps, U, L, KEY, 'q');
+    sign(['decisions']);
+    store.mandates.setState(U, L, 'paused');
+    agents.run = finished([], 'Fine.\nRemember: something');
+    const out = await readRun(deps, U, L, runId);
+    expect(out.answer).toBe('Fine.');
+    expect(out.proposal).toBeUndefined();
+    expect(store.memory.list(U, ['proposed'])).toHaveLength(0);
   });
 });

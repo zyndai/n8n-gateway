@@ -2,17 +2,18 @@
 
 // Overview mode of Home (restyle): three KPI cards, Insights and Performance panels, the real review / assistants / balance
 // cards, and the activity log. KPIs, charts, insights and the log are SAMPLE data (labelled as such); review, assistants and
-// balance are real and arrive as props. Every piece reveals in sequence when the Overview is shown (see globals.css).
+// balance are real and arrive as props; the timeline at the bottom is real too (C23). Every piece reveals in sequence when the Overview is shown (see globals.css).
 import { useId, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { ArrowRight, ArrowUpRight, ArrowDown } from '@/components/icons';
-import { SampleBadge, markerBg, markerSoft } from '@/components/ds';
+import { SampleBadge, markerSoft } from '@/components/ds';
+import { ActivityTimeline } from '@/components/home/activity-timeline';
 import { useCountUp } from '@/components/home/use-count-up';
 import { useOverviewShown } from '@/components/home/home-switcher';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { copy } from '@/lib/copy';
 import { formatUsd } from '@/lib/format';
-import { ANALYTICS_RANGES, SAMPLE_ACTIVITY, SAMPLE_ASSISTANT_NAMES, getSampleAnalytics, type AnalyticsRange, type SampleStatus } from '@/lib/sample-analytics';
+import { ANALYTICS_RANGES, SAMPLE_ASSISTANT_NAMES, getSampleAnalytics, type AnalyticsRange } from '@/lib/sample-analytics';
 import { cn } from '@/lib/utils';
 
 const o = copy.home.overview;
@@ -48,7 +49,7 @@ export function Overview({ review, assistants, balance }: { review: React.ReactN
           {balance}
         </div>
       </div>
-      <ActivityLog />
+      <ActivityTimeline className="reveal" style={at(7)} />
     </div>
   );
 }
@@ -269,55 +270,6 @@ function Performance() {
           </ResponsiveContainer>
         </div>
       </figure>
-    </section>
-  );
-}
-
-// ------------------------------------------------------------------------------------------------ Activity log
-
-const statusChip: Record<SampleStatus, string> = { done: 'bg-mint-soft text-mint-ink', running: 'bg-gold-soft text-gold-ink', waiting: 'bg-pink-soft text-pink-ink' };
-
-function ActivityLog() {
-  const l = o.log;
-  const columns = [l.time, l.assistant, l.task, l.status, l.duration, l.cost];
-  return (
-    <section aria-labelledby="log-title" className={cn(card, 'reveal overflow-hidden')} style={at(7)}>
-      <div className="flex items-center justify-between gap-2 px-5 py-4">
-        <h2 id="log-title" className="text-title">{l.title}</h2>
-        <SampleBadge label={o.sample} />
-      </div>
-      <div className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" tabIndex={0}>
-        <table className="w-full min-w-[44rem] border-collapse text-small tabular-nums">
-          <thead>
-            <tr className="reveal-fade border-y border-border bg-track text-left text-muted-foreground" style={at(0, 700)}>
-              {columns.map((c, i) => (
-                <th key={c} scope="col" className={cn('px-4 py-2.5 font-medium', i > 0 && 'border-l border-border', i === 5 && 'text-right')}>
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {SAMPLE_ACTIVITY.map((row, n) => (
-              <tr key={row.id} className="reveal border-b border-border last:border-b-0 hover:bg-track/60" style={at(0, 780 + Math.min(n, 7) * 30)}>
-                <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{row.time}</td>
-                <td className="border-l border-border px-4 py-3 whitespace-nowrap">
-                  <span className="inline-flex items-center gap-2">
-                    <span aria-hidden className={cn('size-2.5 rounded-[3px]', markerBg[SAMPLE_TONE[row.assistant]])} />
-                    {SAMPLE_ASSISTANT_NAMES[row.assistant]}
-                  </span>
-                </td>
-                <td className="border-l border-border px-4 py-3">{row.task}</td>
-                <td className="border-l border-border px-4 py-3">
-                  <span className={cn('inline-flex rounded-md px-2 py-0.5 text-caption font-semibold', statusChip[row.status])}>{l[row.status]}</span>
-                </td>
-                <td className="border-l border-border px-4 py-3 whitespace-nowrap tabular-nums text-muted-foreground">{row.duration}</td>
-                <td className="border-l border-border px-4 py-3 text-right whitespace-nowrap tabular-nums">{usd(row.cost)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   );
 }

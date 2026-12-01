@@ -73,6 +73,8 @@ export function cardUrl(entityUrl: unknown): URL | null {
 
 export class Registry {
   private readonly cache = new Map<string, { at: number; card: HelperCard }>();
+  /** Where each agent found by a search keeps its public card (never sent to the browser). */
+  private readonly urls = new Map<string, string>();
   /** Agents whose card could not be read, remembered briefly so a live view does not ask again every second. */
   private readonly misses = new Map<string, number>();
   private readonly fetchImpl: typeof fetch;
@@ -113,6 +115,12 @@ export class Registry {
     const hits = (body?.results ?? []).filter(
       (h) => typeof h.entity_id === 'string' && typeof h.name === 'string' && h.status === 'active' && (h.entity_type === undefined || h.entity_type === 'agent'),
     );
+    for (const h of hits.slice(0, 10)) {
+      if (typeof h.url === 'string') {
+        if (this.urls.size >= CACHE_MAX) this.urls.delete(this.urls.keys().next().value as string);
+        this.urls.set(h.entity_id as string, h.url);
+      }
+    }
     const cards = await Promise.all(hits.slice(0, 10).map((h) => this.card(h)));
     const max = Number(this.cfg.maxCallPriceUsd);
     return cards.filter((c): c is HelperCard => c !== null && Number(c.priceUsd) <= max).slice(0, limit);
@@ -130,6 +138,25 @@ export class Registry {
       this.misses.set(h.entityId, this.now());
     }
     return card;
+  }
+
+  /**
+   * The public card of an agent a search turned up, as JSON, for a passport check (C14). Fetched with the same limits as
+   * every other card (https, public hosts, no redirects, small and quick). Null when it cannot be read.
+   */
+  async cardJson(entityId: string): Promise<Record<string, unknown> | null> {
+    const url = cardUrl(this.urls.get(entityId));
+    if (!url) return null;
+    try {
+      const res = await this.fetchImpl(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5_000), headers: { Accept: 'application/json' } });
+      if (!res.ok) return null;
+      const text = await res.text();
+      if (text.length > CARD_MAX_BYTES) return null;
+      const json = JSON.parse(text) as unknown;
+      return isObj(json) ? json : null;
+    } catch {
+      return null;
+    }
   }
 
   private async card(h: SearchHit): Promise<HelperCard | null> {

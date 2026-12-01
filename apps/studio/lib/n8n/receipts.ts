@@ -10,11 +10,42 @@ import { fromMicro, toMicro } from './runs';
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * One signed answer, with what is needed to check it again later (C21): which listing and operation it came from, what was
+ * asked, and the signed envelope exactly as it was sent. Server only: it goes into a proof pack the person downloads.
+ */
+export interface ProofSource {
+  /** Studio's name for the source, or the helper's own label. */
+  source: string;
+  /** The helper that returned it, when the assistant did not call the source itself. */
+  via?: string;
+  listingUrl: string;
+  operation: string;
+  parameters: Record<string, unknown>;
+  attestation: { airnode: string; requestHash: string; timestamp: string; data: string; signature: string };
+}
+
 /** A receipt as read from n8n: `payer` is server-only and is removed by {@link finalizeReceipts}. */
 export interface RawReceipt extends Omit<SourceReceipt, 'paidBy' | 'freshness' | 'source'> {
   /** The AirnodeHub listing and operation this call was for (to find Studio's name for the source). */
   listingUrl: string | null;
   payer: string | null;
+}
+
+const text = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+const MAX_ATTESTED_DATA = 64 * 1024;
+
+/** The signed envelope of one call, or null when it is not complete enough to be checked again. */
+export function proofOf(item: Record<string, unknown>): Omit<ProofSource, 'source' | 'via'> | null {
+  const att = isObj(item.attestation) ? item.attestation : null;
+  const listingUrl = text(item.listingUrl, 300);
+  const operation = text(item.operation, 64);
+  if (!att || !listingUrl || !operation) return null;
+  const { airnode, requestHash, timestamp, data, signature } = att;
+  const ts = typeof timestamp === 'number' ? String(timestamp) : timestamp;
+  if (typeof airnode !== 'string' || typeof requestHash !== 'string' || typeof ts !== 'string' || typeof data !== 'string' || typeof signature !== 'string') return null;
+  if (data.length > MAX_ATTESTED_DATA) return null;
+  return { listingUrl, operation, parameters: isObj(item.parameters) ? item.parameters : {}, attestation: { airnode, requestHash, timestamp: ts, data, signature } };
 }
 
 /** "2026-07-07 13:55Z" or ISO -> ISO. Times without a zone are read as UTC (the field says `Utc`). Null if unreadable. */
@@ -99,6 +130,38 @@ export function parseReceipts(runData: unknown, nodes: readonly N8nNode[]): RawR
   return rows.sort((a, b) => a.at - b.at).map((r) => r.receipt);
 }
 
+/** The signed answer of one successful data-source use, as the proof pack needs it. Server only: never part of a receipt. */
+export interface RawProof extends Omit<ProofSource, 'source' | 'via'> {
+  /** The signature checked out and the answer is for the request that was made (the same test a receipt uses). */
+  verified: boolean;
+}
+
+/**
+ * The signed answers behind a run's data-source uses, in the same order as {@link parseReceipts}. It is a separate reading on
+ * purpose: a receipt may reach the browser and carries none of this, while a proof (parameters, signature, the signed data)
+ * only ever goes into the proof pack of an approval the person downloads. A use whose answer is not complete enough to be
+ * checked again leaves no proof.
+ */
+export function parseProofs(runData: unknown, nodes: readonly N8nNode[]): RawProof[] {
+  if (!isObj(runData)) return [];
+  const rows: { at: number; proof: RawProof }[] = [];
+  for (const n of nodes) {
+    if (n.type !== 'CUSTOM.zyndAirnodeTool' || n.disabled) continue;
+    const runs = runData[n.name];
+    if (!Array.isArray(runs)) continue;
+    for (const run of runs) {
+      if (!isObj(run) || run.executionStatus !== 'success') continue;
+      for (const item of itemsOf(run)) {
+        const verification = isObj(item.verification) ? item.verification : null;
+        const proof = verification ? proofOf(item) : null;
+        if (!verification || !proof) continue;
+        rows.push({ at: typeof run.startTime === 'number' && run.startTime > 0 ? run.startTime : Number.MAX_SAFE_INTEGER, proof: { ...proof, verified: verification.verified === true && verification.requestHashMatches === true } });
+      }
+    }
+  }
+  return rows.sort((a, b) => a.at - b.at).map((r) => r.proof);
+}
+
 export interface ReceiptContext {
   now: Date;
   sources: readonly Pick<DataSource, 'name' | 'listingUrl' | 'operation'>[];
@@ -132,10 +195,18 @@ export function freshnessOf(r: Pick<RawReceipt, 'verified' | 'signedAt' | 'dataU
   return 'current';
 }
 
+/** Studio's name for a source: the one the builder offered it under, else its operation in plain words. */
+const sourceName = (r: { listingUrl: string | null; operation: string }, sources: ReceiptContext['sources']): string => sources.find((s) => s.listingUrl === r.listingUrl && s.operation === r.operation)?.name ?? humanise(r.operation);
+
+/** The signed answers behind the receipts that checked out, named the way the receipts are, for a proof pack (C21). A source that did not verify is not sealed, so it is not here. */
+export function proofSources(raw: readonly RawProof[], sources: ReceiptContext['sources']): ProofSource[] {
+  return raw.flatMap((r) => (r.verified ? [{ source: sourceName(r, sources), listingUrl: r.listingUrl, operation: r.operation, parameters: r.parameters, attestation: r.attestation }] : []));
+}
+
 /** The receipts the browser may see: names the source, says whose balance paid, decides freshness, drops the payer. */
 export function finalizeReceipts(raw: readonly RawReceipt[], ctx: ReceiptContext): SourceReceipt[] {
   return raw.map((r) => {
-    const source = ctx.sources.find((s) => s.listingUrl === r.listingUrl && s.operation === r.operation)?.name ?? humanise(r.operation);
+    const source = sourceName(r, ctx.sources);
     return {
       source,
       provider: 'AirnodeHub',

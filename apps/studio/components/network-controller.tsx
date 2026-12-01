@@ -4,6 +4,11 @@
 // asks and pays. The chat page reports each step of a run here as it learns of it (P8: it sits behind "Show the network").
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NetworkGraph, type GraphHandle } from '@/components/network-graph';
+import { StoryView } from '@/components/story-view';
+import { copy } from '@/lib/copy';
+import { readPlace, writePlace, placeKeys } from '@/lib/place';
+import { savedStoryLines, storyLines, withPassports } from '@/lib/story';
+import { cn } from '@/lib/utils';
 import { buildGraph, fromMicros, nodeIdOf, toMicros, type CallState, type NetCall, type SavedCall } from '@/lib/network';
 import { fetchNetwork, keys, useNetworkStart, useQueryClient } from '@/lib/queries';
 import { SAMPLE_NET_TOOLS } from '@/lib/sample';
@@ -11,7 +16,7 @@ import type { ToolView } from '@/lib/network';
 import type { BuilderMode, ChatTurn } from '@/lib/types';
 
 /** What the chat tells the picture as a run goes on. */
-export type RunEvent = { type: 'start' } | { type: 'calls'; calls: NetCall[] } | { type: 'end'; saved: SavedCall[] };
+export type RunEvent = { type: 'start' } | { type: 'calls'; calls: NetCall[] } | { type: 'end'; saved: SavedCall[]; passports?: Record<string, boolean> };
 
 /** What the controller gives the chat below it: where to report a run, where to report the thread, and the picture itself. */
 export interface NetworkApi {
@@ -63,6 +68,14 @@ export function NetworkController(props: { agentId: string; agentName: string; m
   const [pinned, setPinned] = useState<Pinned | null>(null);
   const [peakSeen, setPeakSeen] = useState(0);
   const [spent, setSpent] = useState(0);
+  // Which hired agents had a passport that checked out, once the run is over (C14).
+  const [passports, setPassports] = useState<Record<string, boolean>>({});
+  // Story (plain lines) or Map (the picture): Story is the default, and the choice is kept for this tab.
+  const [view, setView] = useState<'story' | 'map'>(() => (readPlace(placeKeys.netView) === 'map' ? 'map' : 'story'));
+  const chooseView = (v: 'story' | 'map') => {
+    setView(v);
+    writePlace(placeKeys.netView, v === 'map' ? 'map' : null);
+  };
 
   // What the picture starts from (the credit and the tools) is read after the page shows, never before: it needs the chain
   // and n8n, which take seconds. While a run is going it is read again every 5 seconds.
@@ -168,6 +181,7 @@ export function NetworkController(props: { agentId: string; agentName: string; m
       setPeakSeen((p) => Math.max(p, Number(now ?? 0) || 0));
       setLinger(null);
       setLive([]);
+      setPassports({});
       setSpent(0);
       setRunning(true);
       graph.current?.play({ type: 'start' });
@@ -179,6 +193,7 @@ export function NetworkController(props: { agentId: string; agentName: string; m
       replay(e.calls);
     } else {
       setRunning(false);
+      if (e.passports) setPassports(e.passports);
       setLinger(e.saved);
       graph.current?.play({ type: 'end' });
       lingerTimer.current = setTimeout(() => {
@@ -198,8 +213,32 @@ export function NetworkController(props: { agentId: string; agentName: string; m
   const shown = credit === null ? null : fromMicros(Math.max(0, Math.round(Number(credit) * 1_000_000) - spent));
   const ring = Math.max(peakSeen, Number(credit ?? 0) || 0, RING_FLOOR_USD).toFixed(6);
 
+  // The story: the run that is going on, or else the newest answer's steps (rebuilt from what the chat kept after a reload).
+  const lastSaved = useMemo(() => [...turns].reverse().find((t) => t.net?.length)?.net ?? [], [turns]);
+  const lastPassports = useMemo(() => [...turns].reverse().find((t) => t.net?.length)?.passports ?? {}, [turns]);
+  const lines = useMemo(() => withPassports(live.length ? storyLines(live) : savedStoryLines(lastSaved), { ...lastPassports, ...passports }), [live, lastSaved, lastPassports, passports]);
+
   const panel = show ? (
-    <NetworkGraph ref={graph} agentName={agentName} creditUsd={shown} peakUsd={ring} nodes={nodes} live={live} running={running} className="flex h-[26rem] lg:h-[min(34rem,calc(100vh-14rem))]" />
+    <div className="flex flex-col gap-2">
+      <div role="group" aria-label={copy.story.switchLabel} className="inline-flex self-start rounded-lg bg-muted p-0.5 text-small">
+        {(['story', 'map'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => chooseView(v)}
+            className={cn('rounded-md px-3 py-1 font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none', view === v && 'bg-surface text-foreground shadow-raised')}
+          >
+            {v === 'story' ? copy.story.title : copy.story.map}
+          </button>
+        ))}
+      </div>
+      {/* The map stays mounted while Story shows, so its animation keeps up with the run. */}
+      <div className={cn(view !== 'map' && 'hidden')}>
+        <NetworkGraph ref={graph} agentName={agentName} creditUsd={shown} peakUsd={ring} nodes={nodes} live={live} running={running} className="flex h-[26rem] lg:h-[min(34rem,calc(100vh-14rem))]" />
+      </div>
+      {view === 'story' ? <StoryView lines={lines} {...(!live.length && lines.length ? { label: copy.story.lastAnswer } : {})} className="max-h-[26rem] lg:max-h-[min(34rem,calc(100vh-14rem))]" /> : null}
+    </div>
   ) : null;
   return <NetworkCtx.Provider value={{ onRun, setTurns, panel }}>{props.children}</NetworkCtx.Provider>;
 }

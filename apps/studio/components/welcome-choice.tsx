@@ -4,6 +4,7 @@ import { Bot, Code2, Loader2 } from '@/components/icons';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Identicon } from '@/components/ds/identicon';
 import { Button } from '@/components/ui/button';
 import type { AccountProfile, Experience, OnboardingResponse } from '@/lib/contracts';
 import { apiMessage, copy } from '@/lib/copy';
@@ -59,8 +60,9 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
       <div className="grid gap-4 sm:grid-cols-2" role="group" aria-label={c.title}>
         {cards.map(({ id, icon: Icon, title, body }) => (
           <div key={id} className={cn('flex flex-col gap-4 rounded-card border border-border bg-card p-6 shadow-hairline transition-shadow hover:shadow-card-hover', busy === id && 'border-primary')}>
-            <span className="inline-flex size-11 items-center justify-center rounded-[14px] bg-muted text-primary" aria-hidden>
-              <Icon className="size-5" />
+            <Door kind={id} label={id === 'guided' ? c.guided.picture : c.developer.picture} />
+            <span className="sr-only">
+              <Icon aria-hidden />
             </span>
             <div className="flex-1 space-y-1">
               <h2 className="text-title">{title}</h2>
@@ -79,5 +81,33 @@ export function WelcomeChoice({ preview }: { preview: boolean }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** An illustrated door: a tall arch with what is behind it. Drawn with the app's own colours, so it follows light and dark. */
+function Door({ kind, label }: { kind: Experience; label: string }) {
+  return (
+    <svg viewBox="0 0 120 120" role="img" aria-label={label} className="mx-auto h-32 w-32 text-foreground">
+      <rect x="28" y="14" width="64" height="98" rx="32" className="fill-muted stroke-border" strokeWidth="2" />
+      <rect x="28" y="14" width="64" height="98" rx="32" fill="none" className="stroke-foreground" strokeWidth="1.5" strokeDasharray="2 5" />
+      <circle cx="80" cy="66" r="3" className="fill-foreground" />
+      {kind === 'guided' ? (
+        <g>
+          <rect x="42" y="38" width="36" height="44" rx="6" className="fill-card stroke-foreground" strokeWidth="1.5" />
+          <foreignObject x="48" y="44" width="24" height="24">
+            <Identicon seed="studio-door" size={24} />
+          </foreignObject>
+          <rect x="48" y="72" width="24" height="3" rx="1.5" className="fill-foreground" />
+          <rect x="48" y="77" width="14" height="3" rx="1.5" className="fill-muted-foreground" />
+        </g>
+      ) : (
+        <g className="stroke-foreground" strokeWidth="1.5" fill="none">
+          <rect x="41" y="40" width="16" height="12" rx="3" className="fill-card" />
+          <rect x="63" y="56" width="16" height="12" rx="3" className="fill-card" />
+          <rect x="41" y="72" width="16" height="12" rx="3" className="fill-card" />
+          <path d="M57 46 C 60 46, 60 62, 63 62 M57 78 C 60 78, 60 62, 63 62" />
+        </g>
+      )}
+    </svg>
   );
 }

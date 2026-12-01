@@ -2,7 +2,9 @@
 
 import { AlertCircle, Bot, Brain, Check, Database, Globe, Inbox, Loader2, MessageSquare, Network, Send } from '@/components/icons';
 import type { Activity, Part, PartKind, PartState } from '@/lib/builder/events';
+import { Passport } from '@/components/ds';
 import { copy } from '@/lib/copy';
+import { passportView } from '@/lib/passport';
 import { formatUsd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -59,7 +61,12 @@ function ToolRow({ part }: { part: Part }) {
       className={cn('flex items-start gap-2 rounded-md border px-2 py-1.5 text-small transition-colors duration-300 animate-in fade-in slide-in-from-left-1 motion-reduce:animate-none', LOOK[part.state])}
       title={copy.build.states[part.state]}
     >
-      <Icon className={cn('mt-0.5 size-3.5 shrink-0', part.state === 'failed' ? 'text-destructive' : 'text-foreground/60')} aria-hidden />
+      {part.kind === 'helper' ? (
+        // A helper is another assistant: it shows as its passport thumbnail, drawn from its network ID.
+        <Passport size="thumbnail" view={passportView({ kind: 'assistant', name, handle: '', state: 'ready', id: part.ref ?? part.id, networkId: part.ref ?? null })} />
+      ) : (
+        <Icon className={cn('mt-0.5 size-3.5 shrink-0', part.state === 'failed' ? 'text-destructive' : 'text-foreground/60')} aria-hidden />
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{name}</span>
         {part.state === 'used' && part.costUsd ? (

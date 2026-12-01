@@ -4,7 +4,8 @@
 import { NODE } from '../builder/template';
 import type { SourceReceipt } from '../contracts';
 import type { NetCall } from '../network';
-import type { RawReceipt } from './receipts';
+import { helperSourcesOf, MAX_SOURCES_PER_RUN, type HelperSources } from './helper-sources';
+import type { RawProof, RawReceipt } from './receipts';
 
 export type RunStatus = 'running' | 'success' | 'error' | 'canceled';
 
@@ -35,6 +36,10 @@ export interface RunView {
   receipts?: SourceReceipt[];
   /** Server only: the receipts as read from n8n, with the payer address. Replaced by `receipts` before anything leaves. */
   rawReceipts?: RawReceipt[];
+  /** Server only: signed sources hired helpers returned with their answers (C13). Checked, then dropped before anything leaves. */
+  helperSources?: HelperSources[];
+  /** Server only: the signed answers behind the data-source uses, for a proof pack (C21). Taken out by `readChat`; only `readChatServer` returns them. */
+  rawProofs?: RawProof[];
   startedAt?: string;
   /** The person's own words that started this run (set by the agent service, from the Request step). */
   question?: string;
@@ -138,13 +143,18 @@ export function parseExecution(raw: unknown, paidTools: ReadonlySet<string> = ne
   const ai = lastRunJson(runData, NODE.ai);
   if (ai && Array.isArray(ai.intermediateSteps)) {
     let total = 0n;
+    const sources: HelperSources[] = [];
     for (const step of ai.intermediateSteps) {
       const call = paidCall(step, paidTools);
       if (!call) continue;
+      const item = isObj(step) ? observationItem(step.observation) : null;
+      const found = call.ok && item ? helperSourcesOf(call.name, item.output) : null;
+      if (found && sources.reduce((n, h) => n + h.sources.length, 0) < MAX_SOURCES_PER_RUN) sources.push(found);
       view.helpers.push(call);
       total += toMicro(call.costUsd);
     }
     view.costUsd = fromMicro(total);
+    if (sources.length) view.helperSources = sources;
   }
 
   const answer = lastRunJson(runData, NODE.answer);

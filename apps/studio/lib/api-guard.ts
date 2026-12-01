@@ -27,6 +27,9 @@ const STATUS: Record<AgentErrorCode, number> = {
   'not-live': 409,
   registration: 502,
   busy: 409,
+  'below-trust': 403,
+  'over-cap': 403,
+  'mandate-off': 403,
   unavailable: 503,
 };
 

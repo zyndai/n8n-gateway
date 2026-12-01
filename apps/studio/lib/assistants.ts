@@ -11,6 +11,9 @@ import type { AssistantItem } from './types';
  */
 export async function readAssistants(session: StudioSession): Promise<AssistantItem[]> {
   const agents = await listAgents(session);
-  const purposes = getStore().assistants.listFor(session.uid);
+  const store = getStore();
+  const purposes = store.assistants.listFor(session.uid);
+  // Studio remembers each published assistant's network ID, so Explore can say who made it.
+  for (const a of agents) if (a.entityId) store.assistants.setEntity(session.uid, a.id, a.entityId);
   return agents.map((a) => ({ ...a, purpose: purposes[a.id] ?? null }));
 }

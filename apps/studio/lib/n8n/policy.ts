@@ -212,6 +212,9 @@ export function checkWorkflow(wf: N8nWorkflow, ctx: PolicyContext): PolicyResult
             blocked.push(`${label} may cost at most $${RUNTIME_HIRE_MAX_USD} per hire; maxPaymentUsd is ${max}.`);
           }
           if (param(n, 'inputType') !== 'text') blocked.push(`${label} must send plain text (inputType "text").`);
+          // C20: the Gateway checks the passport before it sends or pays. A step that turns the check off, or lets an expression
+          // decide, is not allowed. A step with no setting at all is an older agent: it keeps working, unprotected, until saved again.
+          if (param(n, 'requireVerified') !== undefined && param(n, 'requireVerified') !== true) blocked.push(`${label} must only hire verified agents: requireVerified must be true.`);
         } else if (!isLiteral(agentId) || !ENTITY_ID.test(agentId)) {
           blocked.push(`${label} must hire one fixed helper: set agentId to its "zns:…" id, not an expression.`);
         }

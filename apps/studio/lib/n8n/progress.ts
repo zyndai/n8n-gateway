@@ -5,7 +5,7 @@
 //
 // Only the few facts the picture needs leave this file: which step, what was asked, who answered, what it cost.
 import { isFindStep, isHireStep } from '../builder/network';
-import type { CallKind, FoundAgent, NetCall } from '../network';
+import type { CallKind, FoundAgent, NetCall, Refusal } from '../network';
 import { fromMicro, toMicro } from './runs';
 import type { N8nNode } from './policy';
 
@@ -62,6 +62,29 @@ function paidFrom(items: Record<string, unknown>[]): string | undefined {
   return undefined;
 }
 
+/**
+ * n8n stores the Gateway's structured refusal on the tool error. Older error records can carry only its message
+ * and description.
+ */
+export function refusalOf(raw: Record<string, unknown>): Refusal | undefined {
+  const err = isObj(raw.error) ? raw.error : null;
+  if (!err) return undefined;
+  const response = isObj(err.errorResponse) ? err.errorResponse : null;
+  if (response?.code === 'AGENT_REFUSED') {
+    const reason = isObj(response.details) ? response.details.reason : null;
+    if (reason === 'passport_failed') return 'passport';
+    if (reason === 'passport_unavailable' || reason === 'card_unreadable') return 'unchecked';
+    if (reason === 'below_trust') return 'trust';
+    if (reason === 'trust_unavailable') return 'trust-unavailable';
+  }
+  const message = plain(err.message, 200).toLowerCase();
+  if (!message.includes('refused before paying')) return undefined;
+  const description = `${message} ${plain(err.description, 300).toLowerCase()}`;
+  if (description.includes('trust score was below')) return 'trust';
+  if (description.includes('trust rule could not be checked')) return 'trust-unavailable';
+  return description.includes('did not verify') ? 'passport' : 'unchecked';
+}
+
 const fixedAgentId = (n: N8nNode): string | undefined => (typeof n.parameters?.agentId === 'string' && ENTITY.test(n.parameters.agentId) ? n.parameters.agentId : undefined);
 
 /**
@@ -104,6 +127,10 @@ export function parseCalls(runData: unknown, nodes: readonly N8nNode[]): NetCall
       if (state === 'done' && kind !== 'search' && kind !== 'web') {
         const paid = paidFrom(items);
         if (paid !== undefined) call.paidUsd = paid;
+      }
+      if (state === 'failed' && (kind === 'hire' || kind === 'helper')) {
+        const refused = refusalOf(raw);
+        if (refused) call.refused = refused;
       }
       const startedAt = typeof raw.startTime === 'number' && raw.startTime > 0 ? raw.startTime : Number.MAX_SAFE_INTEGER;
       rows.push({ at: startedAt, order: order++, call });

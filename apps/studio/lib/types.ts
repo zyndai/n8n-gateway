@@ -47,8 +47,14 @@ export interface ChatTurn {
   net?: SavedCall[];
   /** R4: the source receipts of this answer (fields allow-listed on the server). */
   receipts?: SourceReceipt[];
+  /** C12: the notes from the notebook that went to the assistant with this question: exactly those. */
+  recalled?: NonNullable<import('./contracts').StartRunResponse['recalled']>;
+  /** C14: whether each agent it hired had a passport that checked out (by network ID). */
+  passports?: Record<string, boolean>;
   /** R6: the review item this answer created, if any. */
   inboxItemId?: string;
+  /** The run this answer came from: what "Report a problem" is about. */
+  runId?: string;
   /** When the turn was added (ISO). Older saved threads have none. */
   at?: string;
   /** The answer could not be produced: shown with Try again. */

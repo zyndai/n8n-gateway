@@ -5,8 +5,10 @@
 // Fresh for 30 s, kept for 30 minutes, refetched when the tab comes back, and no timer runs while the tab is hidden.
 import { QueryClient, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
-import type { BalanceView, IdentityOverview, IdentityResult, InboxItem } from './contracts';
-import { SAMPLE_ACTIVITY } from './sample';
+import type { ActivityItemView, BalanceView, ExploreCard, ExploreProfile, IdentityOverview, IdentityResult, InboxItem, TodayView } from './contracts';
+import type { MandateView } from './mandate-view';
+import type { MemoryFact } from './store/memory';
+import { SAMPLE_ACTIVITY, sampleExplore, sampleExploreProfile, sampleFeed, sampleToday } from './sample';
 import type { ActivityItem, AssistantItem, BuilderMode } from './types';
 import type { ToolView } from './network';
 
@@ -19,16 +21,27 @@ export const keys = {
   identity: ['identity'] as const,
   agentActivity: (id: string) => ['agent-activity', id] as const,
   network: (id: string) => ['network', id] as const,
+  explore: (q: string) => ['explore', q] as const,
+  earnings: (id: string, days: number) => ['earnings', id, days] as const,
+  notebook: ['notebook'] as const,
+  mandate: (id: string) => ['mandate', id] as const,
+  exploreProfile: (id: string) => ['explore-profile', id] as const,
+  today: ['today'] as const,
+  feed: ['feed'] as const,
 };
 
 /** How often each kind of data is read again in the background (ms). Nothing runs while the tab is hidden. */
 export const REFRESH_MS = {
   inbox: 20_000,
+  today: 20_000,
+  feed: 30_000,
   assistants: 60_000,
   agentActivity: 60_000,
   balances: 120_000,
   /** Only while a run is going. */
   network: 5_000,
+  /** Earnings while an assistant's page is open (the coin); otherwise the 60 s of the list. */
+  earningsOpen: 5_000,
 } as const;
 
 export const STALE_MS = 30_000;
@@ -77,6 +90,21 @@ export const fetchInbox = async (signal?: AbortSignal) => (await getJson<{ items
 export const fetchBalances = (fresh = false, signal?: AbortSignal) => getJson<BalanceView>(fresh ? '/api/balances?fresh=1' : '/api/balances', signal);
 export const fetchIdentity = (signal?: AbortSignal) => getJson<IdentityOverview>('/api/identity', signal);
 export const fetchAgentActivity = async (id: string, signal?: AbortSignal) => (await getJson<{ items: ActivityItem[] }>(`/api/agents/${encodeURIComponent(id)}/activity`, signal)).items;
+
+export const fetchExplore = async (q: string, signal?: AbortSignal) => (await getJson<{ cards: ExploreCard[] }>(`/api/explore${q ? `?q=${encodeURIComponent(q)}` : ''}`, signal)).cards;
+export const fetchExploreProfile = (id: string, signal?: AbortSignal) => getJson<ExploreProfile>(`/api/explore/${encodeURIComponent(id)}`, signal);
+
+export const fetchToday = (signal?: AbortSignal) => getJson<TodayView>('/api/today', signal);
+export const fetchFeed = async (signal?: AbortSignal) => (await getJson<{ items: ActivityItemView[] }>('/api/activity?limit=40', signal)).items;
+
+export const fetchNotebook = async (signal?: AbortSignal) => (await getJson<{ notes: MemoryFact[] }>('/api/notebook', signal)).notes;
+export const fetchMandate = async (id: string, signal?: AbortSignal) => (await getJson<{ mandate: MandateView | null }>(`/api/mandates/${encodeURIComponent(id)}`, signal)).mandate;
+
+export interface EarningsDay {
+  incomeUsd: string;
+  spentUsd: string;
+}
+export const fetchEarningsDay = (id: string, days: number, signal?: AbortSignal) => getJson<EarningsDay>(`/api/earnings?id=${encodeURIComponent(id)}&days=${days}`, signal);
 
 export interface NetworkStart {
   creditUsd: string | null;
@@ -156,6 +184,82 @@ export function useIdentity() {
     queryKey: keys.identity,
     queryFn: ({ signal }) => fetchIdentity(signal),
     enabled: mode !== 'preview',
+  });
+}
+
+/** Assistants to find, with the words typed (none: the usual list). Kept for 30 s, read again when the tab returns. Preview shows the sample. */
+export function useExplore(q: string) {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.explore(q),
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleExplore(q)) : fetchExplore(q, signal)),
+    enabled: mode !== 'off',
+  });
+}
+
+/** One assistant's profile. */
+export function useExploreProfile(id: string) {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.exploreProfile(id),
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleExploreProfile(id)) : fetchExploreProfile(id, signal)),
+    enabled: mode !== 'off',
+  });
+}
+
+/**
+ * An assistant's day (what came in, what it paid on). Read every 5 s while the assistant's page is open, so the earnings
+ * coin follows a hire as it settles; nothing runs while the tab is hidden. Preview has no Gateway: it shows a sample.
+ */
+export function useEarningsDay(id: string, opts: { enabled: boolean }) {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.earnings(id, 1),
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve<EarningsDay>({ incomeUsd: '0.50', spentUsd: '0.16' }) : fetchEarningsDay(id, 1, signal)),
+    refetchInterval: REFRESH_MS.earningsOpen,
+    enabled: mode !== 'off' && opts.enabled,
+  });
+}
+
+/** Home's "Today" strip (C23): read often, because answers being worked on and drafts waiting change while the page is open. */
+export function useToday() {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.today,
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleToday()) : fetchToday(signal)),
+    refetchInterval: REFRESH_MS.today,
+    enabled: mode !== 'off',
+  });
+}
+
+/** The one timeline of everything that happened (C23). Preview shows a labelled sample. */
+export function useActivityFeed() {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.feed,
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleFeed()) : fetchFeed(signal)),
+    refetchInterval: REFRESH_MS.feed,
+    enabled: mode !== 'off',
+  });
+}
+
+/** The person's notebook: saved notes and proposals waiting for a yes. Preview has none. */
+export function useNotebook() {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.notebook,
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve<MemoryFact[]>([]) : fetchNotebook(signal)),
+    enabled: mode !== 'off',
+  });
+}
+
+/** What one of the person's assistants may do for them, or null when nothing has been set up. */
+export function useMandate(id: string, opts: { enabled?: boolean } = {}) {
+  const { mode } = useQueryEnv();
+  return useQuery({
+    queryKey: keys.mandate(id),
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve<MandateView | null>(null) : fetchMandate(id, signal)),
+    enabled: mode !== 'off' && (opts.enabled ?? true),
   });
 }
 

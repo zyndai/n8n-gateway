@@ -37,6 +37,8 @@ export const reviewItem: InboxItem = {
   receipts: [receiptCurrent],
   createdAt: '2026-07-07T14:02:05.000Z',
   resolvedAt: null,
+  approvedBy: null,
+  signed: null,
 };
 
 export const heldItem: InboxItem = {

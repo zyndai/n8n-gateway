@@ -1,7 +1,7 @@
 // R3: a passport says only what a real check found. Never "verified" from a claim, and a draft shows its Draft ID.
 import { describe, expect, it } from 'vitest';
 import { copy } from '../lib/copy';
-import { passportChecks, passportEvidence, passportExplanation, passportState } from '../lib/passport';
+import { mrz, passportChecks, passportEvidence, passportExplanation, passportState, passportView } from '../lib/passport';
 import { agentDraft, agentVerified, ownerUnavailable, ownerVerified } from './fixtures/contracts/identity';
 
 describe('passportState', () => {
@@ -57,5 +57,54 @@ describe('passportChecks / passportEvidence', () => {
   it('no label or sentence carries a raw id', () => {
     const text = [...Object.values(copy.passports.checkLabels), passportExplanation('agent', agentVerified, 'h')].join(' ');
     expect(text).not.toMatch(/zns:|0x[0-9a-f]{6}/);
+  });
+});
+
+describe('mrz (the machine strip)', () => {
+  it('is always 44 characters of upper-case letters, digits and fillers', () => {
+    for (const name of ['Priya Sharma', 'Zoë Ñandú-Ödegård', 'A very long assistant name that keeps going and going', '']) {
+      for (const draft of [true, false]) {
+        const line = mrz({ kind: 'assistant', name, networkId: 'zns:5a8e0c2f4b6d8e1f3a5c7e9b1d3f5a7c', draft });
+        expect(line).toHaveLength(44);
+        expect(line).toMatch(/^[A-Z0-9<]+$/);
+      }
+    }
+  });
+  it('reads the name and the ID, or DRAFT when there is no network ID', () => {
+    expect(mrz({ kind: 'person', name: 'Priya Sharma', networkId: 'zns:5a8e0c2f4b6d8e1f', draft: false })).toBe('P<ZYNDPRIYA<SHARMA<<5A8E0C2F4B6D8E1F<<<<<<<<'.slice(0, 44).padEnd(44, '<'));
+    expect(mrz({ kind: 'assistant', name: 'Supplier Shield', networkId: null, draft: true })).toMatch(/^A<ZYNDSUPPLIER<SHIELD<<DRAFT<+$/);
+    expect(mrz({ kind: 'assistant', name: 'X', networkId: 'zns:abc', draft: true })).not.toMatch(/ABC/);
+  });
+  it('is pure: the same input gives the same line', () => {
+    const a = { kind: 'person' as const, name: 'Sam', networkId: 'zns:1234', draft: false };
+    expect(mrz(a)).toBe(mrz({ ...a }));
+  });
+});
+
+describe('passportView', () => {
+  const base = { kind: 'agent' as const, name: 'Supplier Shield', handle: 'priya', issuedAt: '2026-12-01T09:00:00Z' };
+  it('a draft never has a network ID, a network ID row or a verified state', () => {
+    const v = passportView({ kind: 'assistant', name: 'Supplier Shield', handle: 'priya', state: 'draft', id: 'listing-1', networkId: 'zns:abc', result: agentDraft });
+    expect(v.draft).toBe(true);
+    expect(v.networkId).toBeNull();
+    expect(v.state).not.toBe('verified');
+    expect(v.evidence.map((e) => e.label)).not.toContain(copy.ds.passport.networkId);
+    expect(v.strip).toContain('DRAFT');
+  });
+  it('a verified assistant carries its network ID, its checks and its key as the picture seed', () => {
+    const v = passportView({ ...base, kind: 'assistant', state: 'verified', id: 'listing-1', result: agentVerified });
+    expect(v.networkId).toBe(agentVerified.subject.networkId);
+    expect(v.seed).toBe(agentVerified.subject.keyFingerprint);
+    expect(v.checks.length).toBeGreaterThan(0);
+    expect(v.issuedAt).toBe(base.issuedAt);
+  });
+  it('the same key gives the same picture seed on every screen, whoever builds the view', () => {
+    const a = passportView({ ...base, kind: 'assistant', state: 'verified', id: 'listing-1', result: agentVerified });
+    const b = passportView({ kind: 'assistant', name: 'Supplier Shield', handle: 'someone-else', state: 'verified', id: 'listing-1', result: agentVerified });
+    expect(a.seed).toBe(b.seed);
+  });
+  it('a person is drawn from their key, else their Zynd ID', () => {
+    expect(passportView({ kind: 'person', name: 'Sam', handle: 'sam', state: 'claimed', id: 'zns:owner' }).seed).toBe('zns:owner');
+    expect(passportView({ kind: 'person', name: 'Sam', handle: 'sam', state: 'verified', id: 'zns:owner', result: ownerVerified }).seed).toBe(ownerVerified.subject.keyFingerprint ?? 'zns:owner');
   });
 });

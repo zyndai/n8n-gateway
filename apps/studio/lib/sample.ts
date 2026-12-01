@@ -2,6 +2,7 @@
 import type { ActivityItem, Agent, ChatTurn, Helper } from './types';
 import type { Activity, BuildEvent, Part, PartState } from './builder/events';
 import { copy } from './copy';
+import { trustScore } from './trust';
 import type { NetCall, ToolView } from './network';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -237,7 +238,7 @@ const sampleReceipt = (over: Partial<import('./contracts').SourceReceipt> = {}):
 });
 
 /** The preview inbox: one draft waiting, one answer held (stale), two already handled. */
-export function sampleInbox(): Omit<import('./contracts').InboxItem, 'id' | 'createdAt' | 'resolvedAt'>[] {
+export function sampleInbox(): Omit<import('./contracts').InboxItem, 'id' | 'createdAt' | 'resolvedAt' | 'approvedBy' | 'signed'>[] {
   const base = { assistantId: SAMPLE_FLIGHT_WATCH_ID, assistantName: 'Flight Watch' };
   return [
     { ...base, runId: 'sample-1', kind: 'review', state: 'open', title: 'BA 117 on 7 Jul', reason: 'asks_before', draft: SAMPLE_DRAFT, receipts: [sampleReceipt()] },
@@ -255,3 +256,62 @@ export const SAMPLE_RELIABILITY = { percent: '97', onTime: '29', total: '30' } a
  * They never touch a balance, the inbox, activity or a verified state.
  */
 export const SAMPLE_EARNINGS = { buyerUsd: '0.15', specialistUsd: '0.05', platformUsd: '0.01', creatorUsd: '0.09' } as const;
+
+
+// ------------------------------------------------------------------------------------------------ Explore (preview)
+
+const sampleCard = (id: string, name: string, summary: string, priceUsd: string, over: Partial<import('./contracts').ExploreCard> = {}): import('./contracts').ExploreCard => ({
+  entityId: `zns:${id.padEnd(32, '0')}`,
+  name,
+  summary,
+  category: 'compliance',
+  priceUsd,
+  maker: null,
+  studio: false,
+  mine: false,
+  hires: null,
+  trust: null,
+  ...over,
+});
+
+export const SAMPLE_EXPLORE: import('./contracts').ExploreCard[] = [
+  sampleCard('aaaa', 'Supplier Shield', 'Checks a supplier and its payment address, and says Clear, Hold or Stop.', '0.25', { studio: true, maker: 'priya-sample', hires: 12, trust: trustScore({ identity: { passed: 5, total: 5 }, ownerVerified: true, track: { answered: 38, finished: 40, timedOut: 1, factsTotal: 20, factsSealed: 18, disputes: 0, days: 60, source: 'network' } }, { demo: true }) }),
+  sampleCard('bbbb', 'Counterparty Check', 'Looks up a company and its registration.', '0.05'),
+  sampleCard('cccc', 'Wallet Risk Screener', 'Screens a payment address for risk.', '0.03'),
+];
+
+export function sampleExplore(q: string): import('./contracts').ExploreCard[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return SAMPLE_EXPLORE.filter((c) => words.every((w) => `${c.name} ${c.summary}`.toLowerCase().includes(w)));
+}
+
+export function sampleExploreProfile(id: string): import('./contracts').ExploreProfile {
+  const card = SAMPLE_EXPLORE.find((c) => c.entityId === id) ?? (SAMPLE_EXPLORE[0] as import('./contracts').ExploreCard);
+  return {
+    ...card,
+    purpose: card.studio ? { reads: 'Company and wallet checks', rule: 'Holds when the sources disagree', asksBefore: null } : null,
+    belowRule: null,
+    helpers: card.studio ? [{ entityId: SAMPLE_EXPLORE[1]?.entityId ?? '', name: 'Counterparty Check', hires: 9 }, { entityId: SAMPLE_EXPLORE[2]?.entityId ?? '', name: 'Wallet Risk Screener', hires: 7 }] : [],
+  };
+}
+
+
+// ------------------------------------------------------------------------------------------------ Today and the timeline (preview)
+
+/** Preview's "Today" strip: made up, and the strip says so. */
+export function sampleToday(): import('./contracts').TodayView {
+  return { inUsd: '0.500000', outUsd: '0.160000', working: 1, waiting: 2, note: { text: 'Never pay a new supplier on the day I first hear of them.', page: 'rules', demo: true } };
+}
+
+/** Preview's timeline: one of each kind of row, newest first. Made up, and the timeline says so. */
+export function sampleFeed(): import('./contracts').ActivityItemView[] {
+  const row = (id: string, minutesAgo: number, v: Omit<import('./contracts').ActivityItemView, 'id' | 'at' | 'source'> & { source?: 'you' | 'other' }): import('./contracts').ActivityItemView => ({ id, at: ago(minutesAgo), source: 'you', ...v });
+  return [
+    row('s1', 4, { kind: 'run', title: 'Supplier Shield answered', assistantName: 'Supplier Shield', meta: '$0.35', tone: 'neutral', stamp: 'sealed' }),
+    row('s2', 5, { kind: 'hire', title: 'Supplier Shield hired Counterparty Check', assistantName: 'Supplier Shield', meta: '$0.05', tone: 'neutral' }),
+    row('s3', 30, { kind: 'approval', title: 'Update approved and signed, not sent', assistantName: 'Supplier Shield', tone: 'ok', stamp: 'signed' }),
+    row('s4', 55, { kind: 'memory', title: 'Saved to your notebook: Suppliers', tone: 'ok' }),
+    row('s5', 90, { kind: 'incoming', title: 'Used by another business', assistantName: 'Supplier Shield', meta: '$0.25', tone: 'ok', source: 'other' }),
+    row('s6', 24 * 60 + 15, { kind: 'identity', title: "Supplier Shield's passport was checked", assistantName: 'Supplier Shield', meta: 'Verified', tone: 'ok', stamp: 'checked' }),
+  ];
+}

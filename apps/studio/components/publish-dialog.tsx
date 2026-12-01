@@ -2,8 +2,10 @@
 
 import { Loader2, Rocket } from '@/components/icons';
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { Passport, useReveal } from '@/components/ds';
 import { Button } from '@/components/ui/button';
+import { usePassports } from '@/components/passport-provider';
+import { passportView } from '@/lib/passport';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,13 +24,14 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
   const [description, setDescription] = useState(agent.summary.slice(0, DESCRIPTION_MAX));
   const [price, setPrice] = useState(agent.priceUsd ?? '0.10');
   const [problem, setProblem] = useState<string | null>(null);
+  // Set only when the server says it is live: the stamp is never drawn for a publish that failed (C15).
+  const [published, setPublished] = useState<{ name: string } | null>(null);
   const valid = name.trim().length > 0 && description.trim().length > 0 && /^\d{1,3}(\.\d{1,6})?$/.test(price.trim());
   const canPublish = mode === 'preview' || (mode === 'live' && agent.hasWorkflow);
 
   async function publish() {
     if (mode === 'preview') {
-      setOpen(false);
-      toast.success(copy.publish.done);
+      setPublished({ name });
       return;
     }
     setBusy(true);
@@ -44,8 +47,7 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
         setProblem(apiMessage(body.error));
         return;
       }
-      setOpen(false);
-      toast.success(copy.publish.done);
+      setPublished({ name: name.trim() });
       // Live at once on screen; the list is read again for what only the server knows (its network ID).
       patchAssistant(client, agent.id, { status: 'live', name: name.trim(), summary: description.trim(), priceUsd: price.trim() });
       void refreshAssistants(client);
@@ -57,7 +59,14 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (busy) return;
+        setOpen(o);
+        if (!o) setPublished(null);
+      }}
+    >
       <DialogTrigger asChild>
         <Button disabled={!canPublish}>
           <Rocket aria-hidden />
@@ -65,6 +74,15 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
+        {published ? (
+          <Stamped agent={agent} name={published.name} onSeePreview={() => {
+            setOpen(false);
+            setPublished(null);
+            // The share preview is on this page: scroll to it.
+            requestAnimationFrame(() => document.getElementById('listing')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          }} />
+        ) : (
+        <>
         <DialogHeader>
           <DialogTitle>{copy.publish.title}</DialogTitle>
           <DialogDescription>{copy.publish.body}</DialogDescription>
@@ -101,7 +119,28 @@ export function PublishDialog({ agent, mode }: { agent: Agent; mode: BuilderMode
             {copy.publish.confirm}
           </Button>
         </DialogFooter>
+        </>
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** After it went live: its passport gets stamped "On the network", then the share preview opens. */
+function Stamped({ agent, name, onSeePreview }: { agent: Agent; name: string; onSeePreview: () => void }) {
+  const revealed = useReveal(6);
+  const { ownerHandle } = usePassports();
+  const view = passportView({ kind: 'assistant', name, handle: ownerHandle, issuedAt: agent.createdAt, state: 'ready', id: agent.id, networkId: agent.entityId ?? agent.id });
+  return (
+    <div className="space-y-4">
+      <DialogHeader>
+        <DialogTitle>{copy.publish.stampedTitle}</DialogTitle>
+        <DialogDescription>{copy.publish.stampedBody}</DialogDescription>
+      </DialogHeader>
+      <Passport view={view} revealed={revealed} stamped stampKind="issued" stampLabel={copy.passportCard.onNetwork} />
+      <DialogFooter>
+        <Button onClick={onSeePreview}>{copy.publish.seePreview}</Button>
+      </DialogFooter>
+    </div>
   );
 }

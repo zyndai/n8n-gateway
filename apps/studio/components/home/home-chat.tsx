@@ -6,6 +6,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { ArrowRight, Check } from '@/components/icons';
 import { PageTitle, markerBg, markerFor } from '@/components/ds';
 import { HomeComposer } from '@/components/home-composer';
+import { TodayStrip } from '@/components/home/today-strip';
 import { usePassports } from '@/components/passport-provider';
 import { copy } from '@/lib/copy';
 import { friendlyWhen } from '@/lib/format';
@@ -31,6 +32,11 @@ export function HomeChat({ name, assistants, reviewCount, hasAssistants, reviewe
         <p className="text-body text-muted-foreground">{copy.home.greeting(name)}</p>
         <PageTitle>{copy.home.hero}</PageTitle>
       </div>
+      {hasAssistants ? (
+        <div className="reveal-soft" style={{ '--i': 1 } as React.CSSProperties}>
+          <TodayStrip />
+        </div>
+      ) : null}
       <div className="reveal-soft" style={{ '--i': 1 } as React.CSSProperties}>
         <HomeComposer assistants={assistants} />
       </div>

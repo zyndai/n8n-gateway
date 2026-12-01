@@ -18,6 +18,7 @@ import { copy } from '../copy';
 import { formatUsd } from '../format';
 import { BUILD_STEPS, type BuildEvent, type BuildStep, type Part, type PartState, type Preview } from './events';
 import { NAME_LIMIT, PURPOSE_LIMIT, SUMMARY_LIMIT } from './limits';
+import { suggestPrice } from './price';
 import type { AgentEdit, ToolInfo } from './edit';
 import type { AgentSpec, RenderedTool } from './workflow-json';
 
@@ -70,7 +71,6 @@ const OUTPUT_MAX = 14_000;
 const DEFAULT_PRICE = '0.10';
 const MAX_TOOLS = 5;
 const MAX_REPAIRS = 2;
-const USD = /^\d{1,3}(\.\d{1,6})?$/;
 const clip = (s: string) => (s.length > OUTPUT_MAX ? `${s.slice(0, OUTPUT_MAX)}\n…[cut: ${s.length - OUTPUT_MAX} more characters]` : s);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -150,6 +150,8 @@ const NAMES = new Set(TOOL_SPECS.map((s) => s.name));
 
 /** A tool as the picture of the agent needs it. */
 interface ShownTool {
+  /** A helper's network ID, so its picture matches everywhere else it shows. */
+  ref?: string;
   name: string;
   kind: 'helper' | 'data source' | 'web';
   what?: string;
@@ -191,6 +193,7 @@ export function createBuilderTools(deps: BuilderToolsDeps): BuilderTools {
     id: `tool:${t.name}`,
     kind: t.kind === 'data source' ? 'source' : t.kind,
     label: t.name,
+    ...(t.ref ? { ref: t.ref } : {}),
     ...(t.what ? { detail: t.what.slice(0, 100) } : {}),
     ...(t.maxPriceUsd ? { priceUsd: t.maxPriceUsd } : {}),
     state,
@@ -212,7 +215,7 @@ export function createBuilderTools(deps: BuilderToolsDeps): BuilderTools {
     });
   };
   const fromSpec = (sp: AgentSpec): ShownTool[] => [
-    ...sp.helpers.map((h) => ({ name: h.card.name, kind: 'helper' as const, what: h.card.what, maxPriceUsd: h.card.priceUsd })),
+    ...sp.helpers.map((h) => ({ ref: h.card.entityId, name: h.card.name, kind: 'helper' as const, what: h.card.what, maxPriceUsd: h.card.priceUsd })),
     ...sp.sources.map((x) => ({ name: x.name, kind: 'data source' as const, what: x.what, maxPriceUsd: x.maxPriceUsd })),
     ...(sp.web ? [{ name: 'Web page reader', kind: 'web' as const }] : []),
   ];
@@ -274,8 +277,8 @@ export function createBuilderTools(deps: BuilderToolsDeps): BuilderTools {
       cost += toMicro(s.maxPriceUsd);
       list.push({ name: s.name, what: s.what.slice(0, 120), priceUsd: s.maxPriceUsd });
     }
-    const asked = str(a.suggested_price_usd, 12);
-    const price = USD.test(asked) ? asked : DEFAULT_PRICE;
+    // Studio works the price out from what the helpers really cost; the model's own number is not used (C16).
+    const price = suggestPrice(Number(cost)) ?? DEFAULT_PRICE;
     const preview: Preview = { name, does: description, helpers: list, costUsd: fromMicro(cost), suggestedPriceUsd: price };
     // What it reads, its rule and what it asks before acting: kept for the owner's review (a missing part is left as it was).
     const purpose: Partial<AssistantPurpose> = {};
@@ -294,7 +297,7 @@ export function createBuilderTools(deps: BuilderToolsDeps): BuilderTools {
     brainDetail = description;
     const building = !deps.relay.workflowId;
     if (building) {
-      shownTools = [...helpers.map((h) => ({ name: h.name, kind: 'helper' as const, what: h.what, maxPriceUsd: h.priceUsd })), ...sources.map((x) => ({ name: x.name, kind: 'data source' as const, what: x.what, maxPriceUsd: x.maxPriceUsd }))];
+      shownTools = [...helpers.map((h) => ({ ref: h.entityId, name: h.name, kind: 'helper' as const, what: h.what, maxPriceUsd: h.priceUsd })), ...sources.map((x) => ({ name: x.name, kind: 'data source' as const, what: x.what, maxPriceUsd: x.maxPriceUsd }))];
       show('planned');
     }
     say(building ? copy.build.planned(name) : copy.build.described(name), 'done');

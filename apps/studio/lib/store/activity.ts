@@ -40,4 +40,17 @@ export class ActivityLog {
   count(userId: string, type: ActivityType): number {
     return Number((this.db.prepare('SELECT COUNT(*) AS n FROM activity WHERE user_id = ? AND type = ?').get(userId, type) as { n: number }).n);
   }
+
+  /** How many times Studio has seen this network ID hired, by anyone's assistant. */
+  hiresOf(entityId: string): number {
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM activity WHERE type = 'assistant_hired' AND json_extract(props, '$.hiredId') = ?").get(entityId) as { n: number }).n);
+  }
+
+  /** Whom this assistant has hired, most often first: network ID and how many times (Studio's own record). */
+  helpersOf(listingId: string, limit = 8): { entityId: string; hires: number }[] {
+    const rows = this.db
+      .prepare("SELECT json_extract(props, '$.hiredId') AS hired, COUNT(*) AS n FROM activity WHERE type = 'assistant_hired' AND listing_id = ? GROUP BY hired ORDER BY n DESC, hired LIMIT ?")
+      .all(listingId, Math.max(1, Math.min(limit, 50))) as { hired: string; n: number }[];
+    return rows.map((r) => ({ entityId: r.hired, hires: Number(r.n) }));
+  }
 }

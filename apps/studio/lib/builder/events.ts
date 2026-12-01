@@ -32,6 +32,8 @@ export interface Part {
   /** A tool's name, or what the agent does (for the brain). */
   label?: string;
   detail?: string;
+  /** A helper's network ID (its picture is drawn from it). */
+  ref?: string;
   /** The most one use of a paid tool may cost. */
   priceUsd?: string;
   /** What it cost in the last test. */

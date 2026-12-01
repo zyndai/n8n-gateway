@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }}
     >
       <AppFrame
-        owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did }}
+        owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did, issuedAt: store.accounts.get(session.uid)?.createdAt ?? null }}
         preview={preview}
         banner={preview ? <div className="bg-track py-1 text-center text-small text-foreground">{copy.preview.banner}</div> : null}
       >

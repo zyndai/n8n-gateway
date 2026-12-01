@@ -5,7 +5,10 @@ import { Assistants } from './assistants';
 import { openDb, type Db } from './db';
 import { IdentityChecks } from './identity';
 import { Inbox } from './inbox';
+import { Mandates } from './mandates';
+import { Memory } from './memory';
 import { RunRequests } from './runRequests';
+import { TrustLedger } from './trustLedger';
 
 export interface Store {
   db: Db;
@@ -15,6 +18,10 @@ export interface Store {
   inbox: Inbox;
   activity: ActivityLog;
   runRequests: RunRequests;
+  mandates: Mandates;
+  memory: Memory;
+  /** What Studio has seen agents do, and the problems people reported (C19). */
+  ledger: TrustLedger;
   close(): void;
 }
 
@@ -36,6 +43,9 @@ export function createStore(file: string, opts: StoreOptions = {}): Store {
     inbox: new Inbox(db, now),
     activity: new ActivityLog(db, now, opts.log),
     runRequests,
+    mandates: new Mandates(db, now),
+    memory: new Memory(db, now),
+    ledger: new TrustLedger(db, now),
     close: () => db.close(),
   };
 }

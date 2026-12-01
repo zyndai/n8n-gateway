@@ -11,10 +11,10 @@ import { PassportProvider } from '@/components/passport-provider';
 import { useAssistants, useReviewCount } from '@/lib/queries';
 import { readinessOf } from '@/lib/status';
 
-export function AppFrame({ owner, preview, banner, children }: { owner: { name: string; handle: string; zyndId: string }; preview: boolean; banner: React.ReactNode; children: React.ReactNode }) {
+export function AppFrame({ owner, preview, banner, children }: { owner: { name: string; handle: string; zyndId: string; issuedAt?: string | null }; preview: boolean; banner: React.ReactNode; children: React.ReactNode }) {
   const { data: assistants } = useAssistants();
   const reviewCount = useReviewCount();
-  const passportAssistants = useMemo(() => (assistants ?? []).map((a) => ({ id: a.id, name: a.name, published: a.entityId !== null, purpose: a.purpose })), [assistants]);
+  const passportAssistants = useMemo(() => (assistants ?? []).map((a) => ({ id: a.id, name: a.name, published: a.entityId !== null, networkId: a.entityId, createdAt: a.createdAt, purpose: a.purpose })), [assistants]);
   const promo = assistants?.find((a) => a.hasWorkflow && a.status === 'draft') ?? null;
 
   return (
@@ -25,7 +25,7 @@ export function AppFrame({ owner, preview, banner, children }: { owner: { name: 
         banner={banner}
         sidebar={
           <AppSidebar
-            viewer={{ name: owner.name, handle: owner.handle }}
+            viewer={{ name: owner.name, handle: owner.handle, zyndId: owner.zyndId }}
             assistants={assistants?.map((a) => ({ id: a.id, name: a.name, readiness: readinessOf(a).readiness }))}
             needsReview={reviewCount}
             promo={promo ? { id: promo.id, name: promo.name } : null}

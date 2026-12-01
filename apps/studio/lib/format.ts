@@ -60,3 +60,11 @@ export function longDate(now: Date = new Date()): string {
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name.trim();
 }
+
+/** A calendar day, "1 Dec 2026", in UTC so it reads the same wherever it is rendered. Empty for a missing or bad date. */
+export function formatDay(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}

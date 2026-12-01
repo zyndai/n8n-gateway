@@ -23,6 +23,7 @@ export function writePlace(key: string, value: string | null): void {
 
 export const placeKeys = {
   network: 'chat.network',
+  netView: 'chat.netView',
   history: 'chat.history',
   draft: (assistantId: string, chatId = 'default') => `chat.draft.${assistantId}.${chatId}`,
   scroll: (assistantId: string, chatId = 'default') => `chat.scroll.${assistantId}.${chatId}`,

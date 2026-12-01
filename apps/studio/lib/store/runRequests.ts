@@ -62,9 +62,35 @@ export class RunRequests {
     return Number(this.db.prepare('UPDATE run_request SET finished_at = ? WHERE user_id = ? AND run_id = ? AND finished_at IS NULL').run(this.now(), userId, runId).changes) === 1;
   }
 
+  /**
+   * How many answers this person is waiting for: runs that started and have not been seen finished. A run nobody has read for
+   * `withinMs` is not counted (it is not "at work", it was left), so a tab closed mid-run does not leave a count behind.
+   */
+  working(userId: string, nowMs: number, withinMs = 10 * 60_000): number {
+    const cutoff = new Date(nowMs - withinMs).toISOString();
+    const r = this.db.prepare("SELECT COUNT(*) AS n FROM run_request WHERE user_id = ? AND run_id <> '' AND finished_at IS NULL AND created_at >= ? AND listing_id NOT LIKE 'zns:%'").get(userId, cutoff) as { n: number };
+    return Number(r.n);
+  }
+
+  /** Did this person start this run of this assistant through Studio? (Only those can be reported on.) */
+  startedBy(userId: string, listingId: string, runId: string): boolean {
+    return this.db.prepare('SELECT 1 AS x FROM run_request WHERE user_id = ? AND listing_id = ? AND run_id = ? LIMIT 1').get(userId, listingId, runId) !== undefined;
+  }
+
   /** Forgets keys older than `days` (a retry that late is a new message). */
   prune(days = 30): number {
     const cutoff = new Date(Date.parse(this.now()) - days * 86_400_000).toISOString();
     return Number(this.db.prepare('DELETE FROM run_request WHERE created_at < ?').run(cutoff).changes);
+  }
+
+  /** What a finished run cost, in millionths of a dollar (the day's spend and the money map read it). */
+  setCost(userId: string, runId: string, costMicros: number): void {
+    this.db.prepare('UPDATE run_request SET cost_micros = ? WHERE user_id = ? AND run_id = ?').run(Math.max(0, Math.round(costMicros)), userId, runId);
+  }
+
+  /** What this person's runs of one assistant have cost since `sinceIso`, in millionths of a dollar. */
+  spentSince(userId: string, listingId: string, sinceIso: string): number {
+    const r = this.db.prepare('SELECT COALESCE(SUM(cost_micros), 0) AS n FROM run_request WHERE user_id = ? AND listing_id = ? AND created_at >= ?').get(userId, listingId, sinceIso) as { n: number };
+    return Number(r.n);
   }
 }

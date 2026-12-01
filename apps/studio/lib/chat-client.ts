@@ -15,6 +15,10 @@ export interface RunReply {
   calls?: NetCall[];
   receipts?: SourceReceipt[];
   inboxItemId?: string;
+  /** Hired agents whose passport was checked: true when it verified (C14). */
+  passports?: Record<string, boolean>;
+  /** The assistant suggested remembering something: it asks first. */
+  proposal?: { id: string; page: string; text: string };
 }
 
 export type RunOutcome =
@@ -67,7 +71,7 @@ export async function runMessage(text: string, o: RunClientOptions): Promise<Run
       const body = (await res.json().catch(() => ({}))) as Partial<StartRunResponse> & { error?: string };
       if (!res.ok || !body.runId) return { kind: 'error', message: apiMessage(body.error) };
       runId = body.runId;
-      o.onStarted?.({ runId, reused: body.reused === true });
+      o.onStarted?.({ runId, reused: body.reused === true, ...(body.recalled?.length ? { recalled: body.recalled } : {}) });
     }
     const until = now() + (o.giveUpMs ?? 300_000);
     while (now() < until) {

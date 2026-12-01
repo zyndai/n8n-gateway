@@ -44,6 +44,7 @@ export function networkRules(ownEntityId?: string): string {
     `Finding other agents: use your own tools first. Only when none of them can do a part of the request, use "${FIND_TOOL_NAME}" with a few plain words about what you need, ` +
     `pick the best match from the results (check what it does and its price), then use "${HIRE_TOOL_NAME}" with its exact id (it starts with zns:) and a clear request in plain words. ` +
     `Hire at most ${RUNTIME_HIRES_PER_QUESTION} agents for one request, never hire the same agent twice, and never hire one that costs more than $${RUNTIME_HIRE_MAX_USD} per call.${self} ` +
+    `If a hire is refused before paying, nothing was paid: do not try to hire it another way, tell the person you skipped it and why, and carry on with what you have. ` +
     `If nobody suitable turns up or a hire fails, say so plainly and answer with what you have.`
   );
 }

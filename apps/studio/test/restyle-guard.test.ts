@@ -47,7 +47,7 @@ describe('the words on the new screens', () => {
   it('Home has a Chat and an Overview mode, and the sidebar no longer has Ask or Analytics', () => {
     expect(copy.home.switch.chat).toBe('Chat');
     expect(copy.home.switch.overview).toBe('Overview');
-    expect(Object.keys(copy.shell.nav).sort()).toEqual(['home', 'review']);
+    expect(Object.keys(copy.shell.nav).sort()).toEqual(['explore', 'home', 'notebook', 'review']);
   });
   it('says "assistant", not "agent", on the toolbar and shortcuts', () => {
     const words = [copy.shell.newAssistant, copy.home.shortcuts.create.title, copy.home.shortcuts.review.body, copy.home.shortcuts.create.body];

@@ -35,6 +35,9 @@ If the agent is live, Studio puts a tested change live by itself a moment after 
 # Assistants that tell other people things
 When the task ends with a message to someone else (a client, a supplier), the agent only DRAFTS it: its answer gives the facts it found, then a short "Draft update:" the person can send, and it never says or implies that anything was sent. Set asks_before to what must be approved first. When a data source answers the question (for example flight status), use it instead of guessing, and never invent a time, a status or a number it did not return; if it did not answer, the agent says so plainly.
 
+# Assistants that judge something
+When the task is to decide whether something is safe or fine to go ahead with (a supplier, a payment, a booking), the agent's instructions must make its answer open with one line: "Verdict: Clear", "Verdict: Hold" or "Verdict: Stop", then a dash and one sentence. Clear means nothing was found against it. Hold means sources disagree or a person should look. Stop means a source found a clear reason not to go ahead. Next, one finding per line, each starting with "- " and ending with the name of the source it came from in square brackets, for example "- The company is registered and active [Counterparty Check]". When sources disagree, add a short paragraph that starts with "Why:" and says which ones disagreed. The agent never gives a verdict on an answer that used no source, and never invents a finding.
+
 # Rules for the agent itself
 - The agent's instructions say exactly what it does, what it needs in the request, and how the answer should look. They are written to the agent, in plain English, under 1500 characters. Say which helper to use for what, by its name.
 - Never tell the agent to read a field called "caller": it only gets the request text.

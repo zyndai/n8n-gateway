@@ -153,3 +153,42 @@ describe('freshness', () => {
     expect(f({ signedAt: null, dataUpdatedAt: null })).toBe('current');
   });
 });
+
+describe('parseProofs and proofSources (C21)', () => {
+  const nodes = [{ name: 'Flight status', type: 'CUSTOM.zyndAirnodeTool', parameters: {} }] as never;
+  const att = { airnode: 'a', requestHash: `0x${'1'.repeat(64)}`, timestamp: 1783432920, data: '{"x":1}', signature: `0x${'2'.repeat(130)}` };
+  const use = (item: Record<string, unknown>, at = 1000) => ({ executionStatus: 'success', startTime: at, data: { ai_tool: [[{ json: item }]] } });
+  const call = (over: Record<string, unknown> = {}) => ({ listingUrl: 'https://airnodes.api3.org/aerodatabox/', operation: 'flightStatusOnDate', parameters: { searchParam: 'BA117' }, verification: { verified: true, requestHashMatches: true }, attestation: att, ...over });
+
+  it('reads the signed envelope with what was asked, in the order the receipts come, and says whether it checked out', async () => {
+    const { parseProofs, proofSources } = await import('../lib/n8n/receipts');
+    const proofs = parseProofs({ 'Flight status': [use(call({ parameters: { searchParam: 'LATE' } }), 3000), use(call(), 1000), use(call({ verification: { verified: false, requestHashMatches: true } }), 2000)] }, nodes);
+    // oldest first, as the receipts are: 1000 (BA117, checked), 2000 (BA117, did not check out), 3000 (LATE, checked)
+    expect(proofs.map((p) => [p.parameters.searchParam, p.verified])).toEqual([['BA117', true], ['BA117', false], ['LATE', true]]);
+    expect(proofs[0]?.attestation).toEqual({ airnode: 'a', requestHash: att.requestHash, timestamp: '1783432920', data: '{"x":1}', signature: att.signature });
+    // only what checked out is sealed, and it is named the way the receipt is
+    const named = proofSources(proofs, [{ name: 'Flight status', listingUrl: 'https://airnodes.api3.org/aerodatabox/', operation: 'flightStatusOnDate' }]);
+    expect(named).toHaveLength(2);
+    expect(named.every((p) => p.source === 'Flight status')).toBe(true);
+  });
+  it('leaves out a use whose answer is too incomplete to check again, a failed use and a huge answer', async () => {
+    const { parseProofs } = await import('../lib/n8n/receipts');
+    const proofs = parseProofs(
+      {
+        'Flight status': [
+          use(call({ attestation: { ...att, signature: undefined } })),
+          { ...use(call()), executionStatus: 'error' },
+          use(call({ attestation: { ...att, data: 'x'.repeat(70_000) } })),
+          use(call({ listingUrl: undefined })),
+        ],
+      },
+      nodes,
+    );
+    expect(proofs).toEqual([]);
+  });
+  it('is never part of a receipt: parseReceipts stays an allow-list', async () => {
+    const { parseReceipts } = await import('../lib/n8n/receipts');
+    const text = JSON.stringify(parseReceipts({ 'Flight status': [use(call())] }, nodes));
+    expect(text).not.toMatch(/signature|parameters|attestation|requestHash/);
+  });
+});

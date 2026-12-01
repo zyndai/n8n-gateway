@@ -11,14 +11,14 @@ import { keys, setInboxItem, useQueryClient, useQueryEnv } from '@/lib/queries';
  * review count, Home and the chat all read), then the server confirms. If the server refuses, the item goes back and the
  * person is told why. Returns the item as it is now, or null. Preview only changes the screen.
  */
-export function useResolveInbox(): { resolve(item: InboxItem, to: 'approved' | 'dismissed'): Promise<InboxItem | null>; busy: boolean } {
+export function useResolveInbox(handle?: string): { resolve(item: InboxItem, to: 'approved' | 'dismissed'): Promise<InboxItem | null>; busy: boolean } {
   const client = useQueryClient();
   const { mode } = useQueryEnv();
   const preview = mode === 'preview';
   const [busy, setBusy] = useState(false);
   const resolve = useCallback(
     async (item: InboxItem, to: 'approved' | 'dismissed'): Promise<InboxItem | null> => {
-      const optimistic: InboxItem = { ...item, state: to, resolvedAt: new Date().toISOString() };
+      const optimistic: InboxItem = { ...item, state: to, resolvedAt: new Date().toISOString(), approvedBy: to === 'approved' ? (handle ?? null) : null };
       setInboxItem(client, optimistic);
       if (preview) return optimistic;
       setBusy(true);
@@ -34,6 +34,7 @@ export function useResolveInbox(): { resolve(item: InboxItem, to: 'approved' | '
         setInboxItem(client, body);
         // The server is the record: read the list again so anything it changed alongside shows too.
         void client.invalidateQueries({ queryKey: keys.inbox });
+        void client.invalidateQueries({ queryKey: keys.feed });
         return body;
       } catch {
         undo();
@@ -43,7 +44,7 @@ export function useResolveInbox(): { resolve(item: InboxItem, to: 'approved' | '
         setBusy(false);
       }
     },
-    [client, preview],
+    [client, handle, preview],
   );
   return { resolve, busy };
 }

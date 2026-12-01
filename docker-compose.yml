@@ -61,6 +61,7 @@ services:
       PKI_ENCRYPTION_KEY: ${PKI_ENCRYPTION_KEY:?set PKI_ENCRYPTION_KEY in .env (64 hex chars)}
       # Zynd Studio (apps/studio). Both optional: unset = POST /internal/v1/provision does not exist.
       STUDIO_SERVICE_TOKEN: ${STUDIO_SERVICE_TOKEN:-}
+      STUDIO_HIRE_POLICY_URL: ${STUDIO_HIRE_POLICY_URL:-http://studio:3100}
       AGENTDNS_WEBHOOK_SECRET: ${AGENTDNS_WEBHOOK_SECRET:-}
       # Hosts that serve each AirnodeHub listing at its own path, e.g. https://airnodes.api3.org/aerodatabox/.
       AIRNODE_PATH_HOSTS: ${AIRNODE_PATH_HOSTS:-airnodes.api3.org}

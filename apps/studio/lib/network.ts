@@ -3,6 +3,8 @@
 
 export type CallKind = 'search' | 'hire' | 'helper' | 'source' | 'web';
 export type CallState = 'calling' | 'done' | 'failed';
+/** Why the network declined a hire before sending or paying anything (C20): its passport did not verify, or could not be checked. */
+export type Refusal = 'passport' | 'unchecked' | 'trust' | 'trust-unavailable';
 
 /** An agent a search turned up. */
 export interface FoundAgent {
@@ -35,6 +37,8 @@ export interface NetCall {
   priceUsd?: string;
   /** What this use cost once it is done. */
   paidUsd?: string;
+  /** hire: the Gateway refused it before anything was sent or paid. The call is `failed` and cost nothing. */
+  refused?: Refusal;
 }
 
 /** A finished use, kept with the chat turn so the picture can be drawn again after a reload. */
@@ -46,6 +50,7 @@ export interface SavedCall {
   name?: string;
   priceUsd?: string;
   paidUsd?: string;
+  refused?: Refusal;
 }
 
 /** The steps the agent has, as the picture lists them before anything happens. */
@@ -83,6 +88,7 @@ export function saveCalls(calls: readonly NetCall[]): SavedCall[] {
       ...(c.name ? { name: c.name } : {}),
       ...(c.priceUsd ? { priceUsd: c.priceUsd } : {}),
       ...(c.paidUsd ? { paidUsd: c.paidUsd } : {}),
+      ...(c.refused ? { refused: c.refused } : {}),
     });
   }
   return out.slice(0, 12);

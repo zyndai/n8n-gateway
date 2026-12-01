@@ -30,6 +30,7 @@ export function ReceiptDetails({ receipt: r, assistantName, className }: { recei
   const Icon = t.icon;
   const rows: [string, string][] = [
     [c.sourceLabel, `${r.source} · ${r.provider}`],
+    ...(r.via ? ([[c.viaLabel, c.via(r.via)]] as [string, string][]) : []),
     ...(r.signedAt ? ([[c.signedAtLabel, timeAgo(r.signedAt)]] as [string, string][]) : []),
     ...(r.dataUpdatedAt ? ([[c.dataLabel, c.dataUpdated(timeAgo(r.dataUpdatedAt))]] as [string, string][]) : []),
     ...(r.checkedAt ? ([[c.checkedAtLabel, timeAgo(r.checkedAt)]] as [string, string][]) : []),

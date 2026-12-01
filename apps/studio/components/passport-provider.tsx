@@ -6,22 +6,25 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { saveIdentityResult, useIdentity, useQueryClient } from '@/lib/queries';
 import { toast } from 'sonner';
-import { OwnerIdentityCard, PassportCard } from '@/components/ds';
+import { PassportPanel } from '@/components/passport-panel';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { AssistantPurpose, IdentityResult, PassportState } from '@/lib/contracts';
 import { apiMessage, copy } from '@/lib/copy';
-import { passportChecks, passportEvidence, passportExplanation, passportState } from '@/lib/passport';
-import { cn } from '@/lib/utils';
+import { passportExplanation, passportState } from '@/lib/passport';
 
 export interface PassportAssistant {
   id: string;
   name: string;
   /** Has a network ID: it was published at some point. */
   published: boolean;
+  networkId?: string | null;
+  createdAt?: string | null;
   purpose?: AssistantPurpose | null;
 }
 
 interface Value {
+  /** The signed-in person's @handle. */
+  ownerHandle: string;
   ownerState: PassportState;
   ownerResult: IdentityResult | null;
   stateOf(assistantId: string): PassportState;
@@ -41,7 +44,7 @@ export function usePassports(): Value {
   return v;
 }
 
-type Target = { kind: 'owner'; expanded: boolean } | { kind: 'agent'; id: string };
+type Target = { kind: 'owner' } | { kind: 'agent'; id: string };
 
 export function PassportProvider({
   owner,
@@ -49,7 +52,7 @@ export function PassportProvider({
   preview,
   children,
 }: {
-  owner: { name: string; handle: string; zyndId: string };
+  owner: { name: string; handle: string; zyndId: string; issuedAt?: string | null };
   assistants: PassportAssistant[];
   preview: boolean;
   children: React.ReactNode;
@@ -100,6 +103,7 @@ export function PassportProvider({
 
   const value = useMemo<Value>(
     () => ({
+      ownerHandle: owner.handle,
       ownerState: passportState('owner', ownerResult, { checking: checking === 'owner' }),
       ownerResult,
       stateOf: (id) => {
@@ -107,56 +111,39 @@ export function PassportProvider({
         return passportState('agent', agentResults[id], { published: a?.published ?? false, checking: checking === id });
       },
       resultOf: (id) => agentResults[id] ?? null,
-      openOwner: () => setOpen({ kind: 'owner', expanded: false }),
+      openOwner: () => setOpen({ kind: 'owner' }),
       openAssistant: (id) => setOpen({ kind: 'agent', id }),
       verifyAssistant: (id) => run('agent', id),
       checking,
     }),
-    [agentResults, assistants, checking, ownerResult, run],
+    [agentResults, assistants, checking, owner.handle, ownerResult, run],
   );
 
   const agent = open?.kind === 'agent' ? assistants.find((a) => a.id === open.id) : undefined;
+
+  const agentState = agent ? value.stateOf(agent.id) : 'ready';
 
   return (
     <Ctx.Provider value={value}>
       {children}
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className={cn(
-          'gap-0',
-          open?.kind === 'owner'
-            ? ['max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 pt-11', open.expanded ? 'sm:max-w-2xl' : 'sm:max-w-md']
-            : 'max-w-xl p-0 sm:max-w-xl',
-        )}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-transparent p-0 shadow-none sm:max-w-xl">
           <DialogTitle className="sr-only">{open?.kind === 'owner' ? copy.passports.ownerTitle : (agent?.name ?? copy.ds.passport.evidence)}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {open?.kind === 'owner' ? copy.passports.ownerCard.description : copy.ds.passport.evidence}
-          </DialogDescription>
+          <DialogDescription className="sr-only">{open?.kind === 'owner' ? copy.passports.ownerCard.description : copy.ds.passport.evidence}</DialogDescription>
           {open?.kind === 'owner' ? (
-            <OwnerIdentityCard
-              name={owner.name}
-              username={owner.handle}
+            <PassportPanel
+              base={{ kind: 'person', name: owner.name, handle: owner.handle, issuedAt: owner.issuedAt ?? null, id: owner.zyndId }}
               state={value.ownerState}
-              checkedAt={ownerResult?.checkedAt ?? null}
+              result={ownerResult}
+              explanation={passportExplanation('owner', ownerResult, owner.handle)}
               onVerify={() => void run('owner')}
-              expanded={open.expanded}
-              onToggleView={() => setOpen({ kind: 'owner', expanded: !open.expanded })}
             />
           ) : agent ? (
-            <PassportCard
-              className="border-0 shadow-none"
-              title={agent.name}
-              subtitle={agent.published ? copy.ds.passport.networkId : copy.ds.passport.draft}
-              state={value.stateOf(agent.id)}
-              explanation={value.stateOf(agent.id) === 'draft' && !agentResults[agent.id] ? copy.passports.draftNote : passportExplanation('agent', agentResults[agent.id], owner.handle)}
-              checkedAt={agentResults[agent.id]?.checkedAt ?? null}
-              details={[
-                { label: copy.passports.ownerLabel, value: `@${owner.handle}` },
-                ...(agent.purpose?.reads ? [{ label: copy.overview.purpose.reads, value: agent.purpose.reads }] : []),
-                ...(agent.purpose?.rule ? [{ label: copy.overview.purpose.rule, value: agent.purpose.rule }] : []),
-                ...(agent.purpose?.asksBefore ? [{ label: copy.overview.purpose.asksBefore, value: agent.purpose.asksBefore }] : []),
-              ]}
-              checks={passportChecks(agentResults[agent.id])}
-              evidence={passportEvidence(agentResults[agent.id], { draftId: agent.id })}
+            <PassportPanel
+              base={{ kind: 'assistant', name: agent.name, handle: owner.handle, issuedAt: agent.createdAt ?? null, id: agent.id, networkId: agent.networkId ?? null }}
+              state={agentState}
+              result={agentResults[agent.id]}
+              explanation={agentState === 'draft' && !agentResults[agent.id] ? copy.passports.draftNote : passportExplanation('agent', agentResults[agent.id], owner.handle)}
               onVerify={() => void run('agent', agent.id)}
             />
           ) : null}

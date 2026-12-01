@@ -122,6 +122,7 @@ export function AssistantMessage({
   error,
   onRetry,
   onStreamDone,
+  rich,
   children,
 }: {
   name: string;
@@ -131,8 +132,18 @@ export function AssistantMessage({
   error?: string;
   onRetry?: () => void;
   onStreamDone?: () => void;
+  /** The answer already drawn (a verdict card, markdown). It is shown at once, with no typing effect. */
+  rich?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const doneRef = React.useRef(onStreamDone);
+  React.useEffect(() => {
+    doneRef.current = onStreamDone;
+  });
+  const richStreaming = rich !== undefined && status === 'streaming';
+  React.useEffect(() => {
+    if (richStreaming) doneRef.current?.();
+  }, [richStreaming]);
   if (status === 'thinking') {
     return (
       <article aria-label={name}>
@@ -158,6 +169,8 @@ export function AssistantMessage({
               </Button>
             ) : null}
           </div>
+        ) : rich !== undefined ? (
+          rich
         ) : (
           <StreamingText key={text} text={text ?? ''} animate={status === 'streaming'} onDone={onStreamDone} className="text-body" />
         )}

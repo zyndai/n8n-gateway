@@ -157,6 +157,45 @@ describe('AgentService', () => {
       expect(err.problems.join()).toContain('n8n-nodes-base.code');
       expect(mcp.callsTo('execute_workflow')).toEqual([]);
     });
+    it('re-checks the signed sources a hired helper returned: a good one is sealed via the helper, a tampered one is not', async () => {
+      const a = builtAgent();
+      const att = { airnode: 'airnode-gleif', requestHash: `0x${'a'.repeat(64)}`, timestamp: '1788000000', data: '{}', signature: `0x${'b'.repeat(130)}` };
+      const source = (label: string) => ({ label, listingUrl: 'https://airnode-gleif.fly.dev/', operation: 'searchLegalEntities', parameters: {}, attestation: att });
+      const hire = (sources: unknown[]) => ({ action: { tool: 'Counterparty_Check' }, observation: JSON.stringify([{ taskId: 't1', status: 'COMPLETED', paymentUsd: '0.050000', output: { sources } }]) });
+      mcp.executions.set('7', finishedRun({ answer: 'Fine.', steps: [hire([source('GLEIF legal entity record')])] }));
+      const good = await svc.readChat(a.id, '7');
+      expect(good.receipts).toHaveLength(1);
+      expect(good.receipts?.[0]).toMatchObject({ source: 'GLEIF legal entity record', via: 'Counterparty Check', verified: true });
+      expect(gw.attestationChecks).toHaveLength(1);
+      expect(JSON.stringify(good)).not.toContain(att.signature);
+
+      gw.attestationResult = { verified: false, requestHashMatches: true, signedAt: null };
+      const bad = await svc.readChat(a.id, '7');
+      expect(bad.receipts?.[0]).toMatchObject({ via: 'Counterparty Check', verified: false, freshness: 'unverified' });
+    });
+    it('hands the signed answers of sealed sources to the proof pack beside the run, never inside it (C21)', async () => {
+      const a = builtAgent();
+      const att = { airnode: 'airnode-gleif', requestHash: `0x${'a'.repeat(64)}`, timestamp: '1788000000', data: '{"name":"ACME"}', signature: `0x${'b'.repeat(130)}` };
+      const source = (label: string) => ({ label, listingUrl: 'https://airnode-gleif.fly.dev/', operation: 'searchLegalEntities', parameters: { name: 'ACME' }, attestation: att });
+      const hire = (sources: unknown[]) => ({ action: { tool: 'Counterparty_Check' }, observation: JSON.stringify([{ taskId: 't1', status: 'COMPLETED', paymentUsd: '0.050000', output: { sources } }]) });
+      mcp.executions.set('7', finishedRun({ answer: 'Fine.', steps: [hire([source('GLEIF legal entity record')])] }));
+      const sealed = await svc.readChatServer(a.id, '7');
+      expect(sealed.proofSources).toEqual([{ source: 'GLEIF legal entity record', via: 'Counterparty Check', listingUrl: 'https://airnode-gleif.fly.dev/', operation: 'searchLegalEntities', parameters: { name: 'ACME' }, attestation: att }]);
+      // the run that may reach the browser carries none of it
+      expect(JSON.stringify(sealed.view)).not.toMatch(/signature|requestHash|"parameters"|"attestation"/);
+      expect(JSON.stringify(sealed.view)).not.toContain(att.signature);
+      expect(JSON.stringify(await svc.readChat(a.id, '7'))).not.toContain(att.signature);
+      // a source that did not check out is not sealed, so it is not in the proof
+      gw.attestationResult = { verified: false, requestHashMatches: true, signedAt: null };
+      expect((await svc.readChatServer(a.id, '7')).proofSources).toEqual([]);
+    });
+    it('a helper that returns no checkable sources gets no receipt and no check', async () => {
+      const a = builtAgent();
+      const summary = { label: 'GLEIF legal entity record', verified: true, requestHashMatches: true, operation: 'searchLegalEntities' };
+      mcp.executions.set('7', finishedRun({ answer: 'Fine.', steps: [{ action: { tool: 'Counterparty_Check' }, observation: JSON.stringify([{ taskId: 't1', status: 'COMPLETED', paymentUsd: '0.050000', output: { sources: [summary] } }]) }] }));
+      expect((await svc.readChat(a.id, '7')).receipts).toEqual([]);
+      expect(gw.attestationChecks).toHaveLength(0);
+    });
     it('reads a run, and only its own digits', async () => {
       const a = builtAgent();
       mcp.executions.set('7', finishedRun({ answer: 'Fine.' }));
@@ -291,4 +330,59 @@ describe('composeRequest', () => {
   it('cuts very long earlier turns', () => {
     expect(composeRequest('x', [{ role: 'user', text: 'a'.repeat(5000) }]).length).toBeLessThan(900);
   });
+});
+
+describe('AgentService, studio demo (C7, C8)', () => {
+  let gw: FakeGateway;
+  let mcp: FakeMcp;
+  let svc: AgentService;
+  const CARD = { entityId: 'zns:aaaa0000000000000000000000000000', name: 'Supplier Shield', what: 'Checks a supplier and its payment address.', category: 'compliance', priceUsd: '0.25' };
+  const make = (over: Partial<AgentServiceDeps> = {}) =>
+    (svc = new AgentService(
+      { gateway: gw, mcp, workflows: mcp.writer(), findCredentialId: async () => ZYND_CRED, treasury: null, starterCreditUsd: '1', starterCreditMaxAgents: 3, openAiCredentialId: ctx.openAiCredentialId, agentModel: ctx.agentModel, dataSources: ctx.dataSources, maxCallPriceUsd: '0.25', now: () => Date.parse('2026-12-01T12:00:00Z'), ...over },
+      session(),
+    ));
+
+  beforeEach(() => {
+    gw = new FakeGateway();
+    mcp = new FakeMcp();
+    make();
+  });
+
+  describe('createFromHelper (Use it)', () => {
+    it('makes an assistant with one fixed helper, named after it, with no hiring of other agents', async () => {
+      const made = await svc.createFromHelper(CARD);
+      const l = gw.listings.find((x) => x.id === made.id);
+      expect(l).toMatchObject({ name: 'Supplier Shield', tags: ['zynd-studio'] });
+      expect(l?.workflowId).toBeTruthy();
+      const text = JSON.stringify(mcp.workflow ?? {});
+      expect(text).toContain(CARD.entityId);
+      expect(text).not.toMatch(/search_agents|Finding other agents/);
+    });
+    it('refuses a helper that is dearer than a call may cost, and one that cannot take plain text', async () => {
+      expect(await code(svc.createFromHelper({ ...CARD, priceUsd: '0.30' }))).toBe('bad-input');
+      expect(await code(svc.createFromHelper({ ...CARD, inputModes: ['application/json'] }))).toBe('bad-input');
+      expect(gw.listings).toHaveLength(0);
+    });
+    it('leaves nothing behind when saving fails', async () => {
+      make({ workflows: undefined });
+      await expect(svc.createFromHelper(CARD)).rejects.toBeTruthy();
+      expect(gw.listings).toHaveLength(0);
+    });
+  });
+
+  describe('earningsDay (the earnings coin)', () => {
+    it('reads what came in today and adds up what it paid on today, and only today', async () => {
+      const l = gw.seed({ tags: ['zynd-studio'], name: 'Supplier Shield' });
+      gw.totals = [{ listingId: l.id, calls: 2, completed: 2, failed: 0, errorRate: 0, revenueUsd: '0.50' }];
+      const task = (id: string, createdAt: string, paymentUsd: string, status = 'COMPLETED') => ({ id, listingId: l.id, direction: 'OUTBOUND' as const, callerId: null, status, paymentUsd, error: null, createdAt, updatedAt: createdAt });
+      gw.tasks = [task('1', '2026-12-01T09:00:00Z', '0.05'), task('2', '2026-12-01T10:00:00Z', '0.03'), task('3', '2026-11-30T23:00:00Z', '9.00'), task('4', '2026-12-01T11:00:00Z', '1.00', 'FAILED')];
+      expect(await svc.earningsDay(l.id, 1)).toEqual({ incomeUsd: '0.50', spentUsd: '0.080000' });
+    });
+    it('is not available for an assistant that is not the person\'s own', async () => {
+      expect(await code(svc.earningsDay('someone-elses'))).toBe('not-found');
+    });
+  });
+
+  const code = async (p: Promise<unknown>) => ((await p.catch((e: unknown) => e)) as AgentError).code;
 });

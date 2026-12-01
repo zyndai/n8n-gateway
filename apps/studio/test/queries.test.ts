@@ -82,3 +82,11 @@ describe('what is saved across a reload', () => {
     expect([...mem.keys()]).toEqual(['other']);
   });
 });
+
+// C23: Today and the timeline carry money and names, so they are read fresh and never saved in the browser.
+describe('what the browser never saves (C23)', () => {
+  it('keeps neither the Today strip nor the timeline', () => {
+    expect(isPersistable(['today'])).toBe(false);
+    expect(isPersistable(['feed'])).toBe(false);
+  });
+});

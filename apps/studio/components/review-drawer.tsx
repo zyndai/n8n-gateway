@@ -1,13 +1,14 @@
 'use client';
 
-import { Check, X } from '@/components/icons';
+import { Download, X } from '@/components/icons';
+import { ApprovalStamp, HoldButton } from '@/components/ds';
 import { ReceiptDetails } from '@/components/receipt-details';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import type { InboxItem } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
-import { friendlyWhen } from '@/lib/format';
+import { friendlyWhen, timeAgo } from '@/lib/format';
 
 /** One inbox item: the draft, its source receipt and why it is here, with Approve and Dismiss (in the app only). */
 export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxItem | null; onClose: () => void; onResolve: (item: InboxItem, to: 'approved' | 'dismissed') => void; busy: boolean }) {
@@ -47,10 +48,21 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                 </section>
               ) : null}
               {item.state === 'approved' ? (
-                <p role="status" className="flex items-center gap-2 text-small font-medium text-mint-ink">
-                  <Check className="size-4" aria-hidden />
-                  {c.approved}
-                </p>
+                <div className="space-y-2">
+                  <ApprovalStamp by={item.approvedBy} when={item.resolvedAt ? timeAgo(item.resolvedAt) : ''} signed={item.signed} />
+                  <p className="text-small text-muted-foreground">{item.signed ? c.approvedSigned : c.approved}</p>
+                  {item.signed ? (
+                    <div className="space-y-1">
+                      <Button asChild variant="outline" size="sm">
+                        <a href={`/api/inbox/${encodeURIComponent(item.id)}/proof`} download>
+                          <Download aria-hidden />
+                          {c.proof.download}
+                        </a>
+                      </Button>
+                      <p className="text-caption text-muted-foreground">{c.proof.note}</p>
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
               {item.kind === 'held' && item.state === 'open' ? <p className="text-small text-muted-foreground">{c.heldNote}</p> : null}
             </div>
@@ -62,10 +74,7 @@ export function ReviewDrawer({ item, onClose, onResolve, busy }: { item: InboxIt
                 </Button>
                 {/* A held answer is not offered for approval: it stays held until it has fresh data. */}
                 {item.kind === 'review' ? (
-                  <Button variant="default" disabled={busy} onClick={() => onResolve(item, 'approved')}>
-                    <Check aria-hidden />
-                    {c.approve}
-                  </Button>
+                  <HoldButton disabled={busy} label={c.hold.label} onConfirm={() => onResolve(item, 'approved')} />
                 ) : null}
               </div>
             ) : (

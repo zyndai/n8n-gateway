@@ -11,8 +11,16 @@ import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ArtifactCard, AssistantMessage, ChatComposer, ConversationColumn, PassportChip, PageTitle, UserMessage, type ArtifactAction } from '@/components/ds';
+import { AnswerCard, isRichAnswer } from '@/components/answer-card';
+import { MoneyMap } from '@/components/money-map';
+import { useNotebookActions } from '@/components/notebook';
+import { RecallChips } from '@/components/recall-chips';
+import { ReportProblem } from '@/components/report-problem';
+import { showRememberToast } from '@/components/remember-toast';
+import { runMoney } from '@/lib/money';
 import { NetworkController, useNetwork } from '@/components/network-controller';
 import { usePassports } from '@/components/passport-provider';
+import { timeAgo } from '@/lib/format';
 import { ReceiptDetails, receiptSubtitle, receiptText } from '@/components/receipt-details';
 import { ReviewDrawer } from '@/components/review-drawer';
 import { useResolveInbox } from '@/components/use-inbox';
@@ -105,29 +113,29 @@ function Frame({ current, body, composer, panel, showNet, onToggleNet }: Pick<Ch
   const h = copy.chat.history;
   return (
     <div className="relative flex min-h-[calc(100dvh-var(--toolbar-height))] flex-col">
-      <header className="sticky top-[var(--toolbar-height)] z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
+      <header className="sticky top-[var(--toolbar-height)] z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-4 backdrop-blur sm:gap-3 sm:px-6">
         <Button asChild variant="ghost" size="icon-sm" aria-label={copy.chat.back}>
           <Link href="/home">
             <ChevronLeft />
           </Link>
         </Button>
-        <h1 className="text-title">{copy.chat.title}</h1>
+        <h1 className="shrink-0 text-title">{copy.chat.title}</h1>
         {current ? (
-          <button type="button" onClick={() => openAssistant(current.id)} className="flex items-center gap-2 rounded-md border border-border bg-surface py-1 pr-1 pl-3 text-small font-medium outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring">
-            @{current.name}
-            <PassportChip state={stateOf(current.id)} />
+          <button type="button" onClick={() => openAssistant(current.id)} className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2 py-1 text-small font-medium outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring sm:pr-1 sm:pl-3">
+            <span className="truncate">@{current.name}</span>
+            <PassportChip state={stateOf(current.id)} className="hidden shrink-0 sm:inline-flex" />
           </button>
         ) : null}
         <span className="flex-1" />
         {panel ? (
-          <Button variant="outline" size="sm" aria-pressed={showNet} onClick={onToggleNet}>
+          <Button variant="outline" size="sm" className="shrink-0" aria-pressed={showNet} aria-label={showNet ? copy.chat.hideNetwork : copy.chat.showNetwork} onClick={onToggleNet}>
             <Network aria-hidden />
-            {showNet ? copy.chat.hideNetwork : copy.chat.showNetwork}
+            <span className="hidden sm:inline">{showNet ? copy.chat.hideNetwork : copy.chat.showNetwork}</span>
           </Button>
         ) : null}
-        <Button variant="outline" size="sm" className="xl:hidden" onClick={openSheet}>
+        <Button variant="outline" size="sm" className="shrink-0 xl:hidden" aria-label={h.title} onClick={openSheet}>
           <MessageSquare aria-hidden />
-          {h.title}
+          <span className="hidden sm:inline">{h.title}</span>
         </Button>
       </header>
       <div className={showNet && panel ? 'grid flex-1 gap-6 px-4 pt-10 sm:px-6 xl:grid-cols-[minmax(0,1fr)_26rem]' : 'flex-1 px-4 pt-10 sm:px-6'}>
@@ -269,7 +277,9 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
   useEffect(() => {
     turnsRef.current = turns;
   });
-  const { resolve, busy } = useResolveInbox();
+  const notebook = useNotebookActions();
+  const { ownerHandle } = usePassports();
+  const { resolve, busy } = useResolveInbox(ownerHandle);
 
   useEffect(() => {
     alive.current = true;
@@ -333,7 +343,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
       net.onRun({ type: 'calls', calls: frame.calls });
     }
     const item = sampleInbox()[0] as ReturnType<typeof sampleInbox>[number];
-    const draft: InboxItem = { ...item, id: `preview-${Date.now()}`, assistantId: current.id, assistantName: current.name, state: 'open', createdAt: new Date().toISOString(), resolvedAt: null };
+    const draft: InboxItem = { ...item, id: `preview-${Date.now()}`, assistantId: current.id, assistantName: current.name, state: 'open', createdAt: new Date().toISOString(), resolvedAt: null, approvedBy: null, signed: null };
     setExtra((m) => ({ ...m, [draft.id]: draft }));
     return { kind: 'answer', runId: 'preview', reply: { status: 'success', answer: item.draft, receipts: item.receipts, inboxItemId: draft.id, helpers: [], costUsd: '0.050000', calls: [] } };
   }
@@ -351,6 +361,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
     }
     const history = turnsRef.current.slice(-6).map((t) => ({ role: t.role, text: t.text }));
     let seen: NetCall[] = [];
+    let recalled: ChatTurn['recalled'];
     const outcome = preview
       ? await previewRun()
       : await runMessage(text, {
@@ -360,6 +371,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
           ...(o.resume ? { resume: o.resume } : {}),
           isActive: () => alive.current,
           onStarted: (run) => {
+            recalled = run.recalled;
             saveActiveRun(current.id, { key, chatId, text, runId: run.runId, startedAt: new Date().toISOString() });
             o.onStarted?.();
           },
@@ -390,14 +402,18 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
           used: { helpers: (r.helpers ?? []).length, costUsd: r.costUsd ?? '0' },
           net: savedCalls,
           ...(r.receipts?.length ? { receipts: r.receipts } : {}),
+          ...(recalled?.length ? { recalled } : {}),
+          ...(r.passports && Object.keys(r.passports).length ? { passports: r.passports } : {}),
           ...(r.inboxItemId ? { inboxItemId: r.inboxItemId } : {}),
+          ...(outcome.runId && outcome.runId !== 'preview' ? { runId: outcome.runId } : {}),
         },
       ];
       setStreaming(next.length - 1);
       return next;
     });
-    net.onRun({ type: 'end', saved: savedCalls });
+    net.onRun({ type: 'end', saved: savedCalls, ...(r.passports ? { passports: r.passports } : {}) });
     if (r.inboxItemId) loadInbox();
+    if (r.proposal) showRememberToast(r.proposal, notebook);
   }
 
   // Send the draft handed over by Home or Ask, or resume a live run after navigation.
@@ -459,6 +475,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
 
   function artifacts(t: ChatTurn) {
     const out: React.ReactNode[] = [];
+    if (t.recalled?.length) out.push(<RecallChips key="recalled" notes={t.recalled} />);
     (t.receipts ?? []).forEach((r, i) =>
       out.push(
         <ArtifactCard
@@ -474,6 +491,10 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
         />,
       ),
     );
+    // Where the money went, for an answer that paid anyone: the same calls the Story shows, kept with the turn.
+    const money = runMoney({ from: copy.money.you, calls: t.net ?? [], receipts: t.receipts ?? [] });
+    if (money.totalMicros > 0) out.push(<MoneyMap key="money" map={money} />);
+    if (t.runId && !t.failed && !preview) out.push(<ReportProblem key="report" assistantId={current.id} runId={t.runId} onReported={() => void client.invalidateQueries({ queryKey: keys.feed })} />);
     const item = t.inboxItemId ? inbox[t.inboxItemId] : undefined;
     if (item) {
       const d = copy.chat.draftCard;
@@ -488,7 +509,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
           key="draft"
           icon={Mail}
           title={item.kind === 'held' ? d.held : d.title}
-          subtitle={item.state === 'approved' ? d.approved : item.state === 'dismissed' ? d.dismissed : item.kind === 'held' ? copy.review.reasons[item.reason] : d.waiting}
+          subtitle={item.state === 'approved' ? copy.review.approvedBy(item.approvedBy, item.resolvedAt ? timeAgo(item.resolvedAt) : '') : item.state === 'dismissed' ? d.dismissed : item.kind === 'held' ? copy.review.reasons[item.reason] : d.waiting}
           muted={item.state === 'dismissed'}
           onOpen={() => setDrawer(item)}
           actions={actions}
@@ -548,6 +569,7 @@ function Thread({ assistants, current, chatId, saved, mode, viewerName }: ChatVi
             text={t.text}
             {...(t.failed ? { error: t.text, onRetry: () => retry(i) } : {})}
             onStreamDone={() => setStreaming((s) => (s === i ? null : s))}
+            {...(!t.failed && isRichAnswer(t.text) ? { rich: <AnswerCard text={t.text} receipts={t.receipts} onOpenReceipt={openReceipt} /> } : {})}
           >
             {artifacts(t)}
           </AssistantMessage>

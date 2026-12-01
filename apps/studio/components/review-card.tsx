@@ -6,11 +6,12 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { GroupedTable, RowMark, SectionCard, type TableColumn, type TableGroup } from '@/components/ds';
 import { RowsSkeleton } from '@/components/ds/skeletons';
+import { usePassports } from '@/components/passport-provider';
 import { ReviewDrawer } from '@/components/review-drawer';
 import { useResolveInbox } from '@/components/use-inbox';
 import type { InboxItem } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
-import { friendlyWhen } from '@/lib/format';
+import { friendlyWhen, timeAgo } from '@/lib/format';
 import { useInbox } from '@/lib/queries';
 
 /** Needs you / Held / Done, newest first inside each. A held answer is never "Needs you": it is held. */
@@ -48,6 +49,7 @@ export function ReviewCard({ limit, seeAll, id }: { limit?: number; seeAll?: boo
         <>
           <RowMark tone={r.state !== 'open' ? 'grey' : r.kind === 'held' ? 'orange' : 'pink'} />
           <span className="truncate">{r.title}</span>
+          {r.state === 'approved' ? <span className="shrink-0 text-small text-muted-foreground">{copy.review.approvedBy(r.approvedBy, r.resolvedAt ? timeAgo(r.resolvedAt) : '')}</span> : null}
         </>
       ),
     },
@@ -56,7 +58,8 @@ export function ReviewCard({ limit, seeAll, id }: { limit?: number; seeAll?: boo
   ];
 
   // Approving moves the item to Done in the browser's cache at once: the table, the sidebar count and the bell follow.
-  const { resolve: save, busy } = useResolveInbox();
+  const { ownerHandle } = usePassports();
+  const { resolve: save, busy } = useResolveInbox(ownerHandle);
   async function resolve(item: InboxItem, to: 'approved' | 'dismissed') {
     const next = await save(item, to);
     if (!next) return;

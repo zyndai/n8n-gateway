@@ -20,6 +20,9 @@ import {
   BrainIcon,
   Briefcase01Icon,
   Building03Icon,
+  Compass01Icon,
+  Flag01Icon,
+  Search01Icon,
   Cancel01Icon,
   ChartColumnIcon,
   CheckmarkBadge01Icon,
@@ -84,6 +87,8 @@ function make(icon: IconSvgElement, name: string): IconComponent {
 
 // Navigation and shell
 export const Home = make(Home01Icon, 'Home');
+export const Compass = make(Compass01Icon, 'Compass');
+export const Search = make(Search01Icon, 'Search');
 export const Menu = make(Menu01Icon, 'Menu');
 export const Bell = make(Notification01Icon, 'Bell');
 export const Settings = make(Settings01Icon, 'Settings');
@@ -153,6 +158,7 @@ export const IdCard = make(IdIcon, 'IdCard');
 export const Shield = make(Shield01Icon, 'Shield');
 export const ShieldCheck = make(ShieldEnergyIcon, 'ShieldCheck');
 export const ShieldAlert = make(Alert02Icon, 'ShieldAlert');
+export const Flag = make(Flag01Icon, 'Flag');
 export const CloudOff = make(CloudOffIcon, 'CloudOff');
 export const FileLock2 = make(FileLockIcon, 'FileLock2');
 export const BadgeCheck = make(CheckmarkBadge01Icon, 'BadgeCheck');

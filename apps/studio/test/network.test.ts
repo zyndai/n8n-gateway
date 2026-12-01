@@ -6,6 +6,7 @@ import { FIND_TOOL_NAME, HIRE_TOOL_NAME, RUNTIME_HIRE_MAX_USD, hasNetworkSteps, 
 import { NODE, instructionsOf } from '@/lib/builder/template';
 import { renderWorkflowJson, type AgentSpec } from '@/lib/builder/workflow-json';
 import { checkWorkflow, type N8nNode, type N8nWorkflow } from '@/lib/n8n/policy';
+import { refusalOf } from '@/lib/n8n/progress';
 import { applyOps } from './helpers/applyOps';
 import { LISTING_ID, OPENAI_CRED, ZYND_CRED, ctx, goodWorkflow, nodeNamed } from './helpers/readback';
 
@@ -76,6 +77,33 @@ describe('the policy on the hire step: the AI may choose the agent, nothing else
     const asAi = "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('agentId', 'x') }}";
     expect(blocked((n) => (nodeNamed(n, 'Counterparty Check').parameters!.agentId = asAi))).toContain('Only one step that hires');
     expect(blocked((n) => (nodeNamed(n, 'Counterparty Check').parameters!.agentId = '={{ $json.id }}'))).toContain('must hire one fixed helper');
+  });
+});
+
+describe('the passport check on hires (C20)', () => {
+  it('is written into the hire step, and into every helper Studio hires by id', () => {
+    expect(hireNode(HIRE_TOOL_NAME, toolEnv, [0, 0]).parameters?.requireVerified).toBe(true);
+    const card = { entityId: 'zns:aaaa1111222233334444555566667777', name: 'Counterparty Check', what: 'Checks a company', category: 'compliance', priceUsd: '0.05' };
+    const helper = render({ ...spec, helpers: [{ card, input: 'text' }] }).workflow.nodes.find((n) => n.name === 'Counterparty Check');
+    expect(helper?.parameters?.requireVerified).toBe(true);
+  });
+  it('is required to stay on: a hire step that turns it off, or lets an expression decide, is refused', () => {
+    expect(blocked((n) => (nodeNamed(n, HIRE_TOOL_NAME).parameters!.requireVerified = false))).toContain('requireVerified must be true');
+    expect(blocked((n) => (nodeNamed(n, HIRE_TOOL_NAME).parameters!.requireVerified = '={{ false }}'))).toContain('requireVerified must be true');
+  });
+  it('an older agent whose hire step has no setting still runs (it just is not protected until saved again)', () => {
+    expect(verdict(withNetwork((n) => delete nodeNamed(n, HIRE_TOOL_NAME).parameters!.requireVerified))).toEqual({ blocked: [], missing: [] });
+  });
+  it('the AI is told a refused hire cost nothing and is not to be worked around', () => {
+    const rules = networkRules();
+    expect(rules).toMatch(/hire is refused before paying/);
+    expect(rules).toMatch(/nothing was paid/);
+    expect(rules).toMatch(/do not try to hire it another way/);
+  });
+  it('reads the structured Gateway refusal from an n8n tool error', () => {
+    expect(refusalOf({ error: { errorResponse: { code: 'AGENT_REFUSED', details: { reason: 'below_trust' } } } })).toBe('trust');
+    expect(refusalOf({ error: { errorResponse: { code: 'AGENT_REFUSED', details: { reason: 'trust_unavailable' } } } })).toBe('trust-unavailable');
+    expect(refusalOf({ error: { errorResponse: { code: 'PAYMENT_CAP', details: { reason: 'below_trust' } } } })).toBeUndefined();
   });
 });
 
