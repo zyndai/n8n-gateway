@@ -18,12 +18,25 @@ describe('Gateway errors map to the LLD messages (M3.4)', () => {
 		['TASK_TIMEOUT', 504, 'Task timed out after 300 s'],
 		['GATEWAY_UNAVAILABLE', 502, 'Gateway unavailable'],
 		['PAYMENT_FAILED', 402, 'Payment failed'],
+		['AGENT_REFUSED', 403, 'Agent refused before paying'],
 	];
 	for (const [code, status, message] of table) {
 		it(`${code} -> ${message}`, async () => {
 			await expect(run(callParams, status, { error: 'text from the gateway', code })).rejects.toThrow(message);
 		});
 	}
+
+	it('AGENT_REFUSED keeps the Gateway\'s plain reason, so the agent can tell the person why nothing was hired', async () => {
+		const err = await run(callParams, 403, { error: 'Not hired and nothing was paid: its passport did not verify', code: 'AGENT_REFUSED', details: { reason: 'passport_failed' } }).catch((e) => e);
+		expect(err.message).toBe('Agent refused before paying: its passport did not verify');
+		expect(err.description).toBe('Not hired and nothing was paid: its passport did not verify');
+	});
+
+	it('AGENT_REFUSED tells the model when the trust floor blocks a hire', async () => {
+		await expect(run(callParams, 403, { code: 'AGENT_REFUSED', details: { reason: 'below_trust' } })).rejects.toThrow(
+			'Agent refused before paying: its trust score was below your rule',
+		);
+	});
 
 	it('AUTH_FORBIDDEN names the missing permission', async () => {
 		await expect(run(callParams, 403, { error: 'API key lacks the "call" permission', code: 'AUTH_FORBIDDEN' })).rejects.toThrow('Requires permission call');

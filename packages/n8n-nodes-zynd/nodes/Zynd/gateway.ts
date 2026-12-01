@@ -95,6 +95,14 @@ const NOT_FOUND_MESSAGE: Record<NotFoundSubject, string> = {
 	Listing: 'Listing not found',
 };
 
+const REFUSAL_REASON = new Map<unknown, string>([
+	['passport_failed', 'its passport did not verify'],
+	['passport_unavailable', 'its passport could not be checked'],
+	['card_unreadable', 'its passport could not be read'],
+	['below_trust', 'its trust score was below your rule'],
+	['trust_unavailable', 'your trust rule could not be checked'],
+]);
+
 /**
  * Maps a Gateway `{ error, code, details? }` body to the messages in the LLD error table. The
  * Gateway's own text becomes the description. Only the status and that body are used, never the
@@ -128,6 +136,12 @@ export function gatewayError(node: INode, status: number, body: unknown, notFoun
 		case 'PAYMENT_FAILED':
 			message = 'Payment failed';
 			break;
+		case 'AGENT_REFUSED': {
+			// n8n gives the model the message alone when a tool throws.
+			const reason = REFUSAL_REASON.get(details.reason);
+			message = reason ? `Agent refused before paying: ${reason}` : 'Agent refused before paying';
+			break;
+		}
 		case 'NOT_FOUND':
 			message = notFound ? NOT_FOUND_MESSAGE[notFound] : 'Not found';
 			break;

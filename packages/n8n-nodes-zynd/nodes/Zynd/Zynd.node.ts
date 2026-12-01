@@ -159,6 +159,15 @@ export class Zynd implements INodeType {
 				displayOptions: { show: { operation: ['callAgent'] } },
 			},
 			{
+				displayName: 'Only Hire Verified Agents',
+				name: 'requireVerified',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to require a verified passport before hiring. The Gateway refuses if it cannot verify the passport, and nothing is sent or paid.',
+				displayOptions: { show: { operation: ['callAgent'] } },
+			},
+			{
 				displayName: 'Pay From',
 				name: 'payFrom',
 				type: 'options',
@@ -289,6 +298,8 @@ async function run(ctx: IExecuteFunctions, operation: Operation, i: number): Pro
 				if (!listingId) throw new NodeOperationError(ctx.getNode(), 'Listing ID is required to pay from a listing wallet', { itemIndex: i });
 				body.payFromListingId = listingId;
 			}
+			// Only sent when on, so a workflow built before this setting existed sends exactly what it always did.
+			if (ctx.getNodeParameter('requireVerified', i, false) === true) body.requireVerified = true;
 			const res = await gatewayRequest<TaskResult>(ctx, {
 				method: 'POST',
 				path: `/agents/${encodeURIComponent(agentId)}/tasks`,

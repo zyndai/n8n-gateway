@@ -39,6 +39,17 @@ describe('Zynd node operations (M3.2)', () => {
 		expect(ctx.requests[0]!.body).toEqual({ input: 'x', payFromListingId: 'lst-9' });
 	});
 
+	it('Call Agent: "Only Hire Verified Agents" asks the Gateway for the passport check, and is not sent when off', async () => {
+		const done = { taskId: 't', status: 'COMPLETED', output: 1, error: null };
+		const on = await exec({ operation: 'callAgent', agentId: 'zns:a', inputType: 'text', inputText: 'x', requireVerified: true }, ok(done));
+		expect(on.ctx.requests[0]!.body).toEqual({ input: 'x', requireVerified: true });
+		const off = await exec({ operation: 'callAgent', agentId: 'zns:a', inputType: 'text', inputText: 'x', requireVerified: false }, ok(done));
+		expect(off.ctx.requests[0]!.body).toEqual({ input: 'x' });
+		// a workflow saved before the setting existed has no value at all: it sends what it always did
+		const old = await exec({ operation: 'callAgent', agentId: 'zns:a', inputType: 'text', inputText: 'x' }, ok(done));
+		expect(old.ctx.requests[0]!.body).toEqual({ input: 'x' });
+	});
+
 	it('Call Agent: JSON input is parsed, an empty cap is left out', async () => {
 		const { ctx } = await exec({ operation: 'callAgent', agentId: 'zns:a', inputType: 'json', inputJson: '{"q":[1,2]}', maxPaymentUsd: ' ' }, ok({ taskId: 't', status: 'COMPLETED', output: 1, error: null }));
 		expect(ctx.requests[0]!.body).toEqual({ input: { q: [1, 2] } });
