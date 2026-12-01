@@ -52,7 +52,7 @@ export function PassportProvider({
   preview,
   children,
 }: {
-  owner: { name: string; handle: string; zyndId: string; issuedAt?: string | null };
+  owner: { name: string; handle: string; zyndId: string; picture?: string | null; issuedAt?: string | null };
   assistants: PassportAssistant[];
   preview: boolean;
   children: React.ReactNode;
@@ -127,12 +127,12 @@ export function PassportProvider({
     <Ctx.Provider value={value}>
       {children}
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto border-0 bg-transparent p-0 shadow-none sm:max-w-xl">
-          <DialogTitle className="sr-only">{open?.kind === 'owner' ? copy.passports.ownerTitle : (agent?.name ?? copy.ds.passport.evidence)}</DialogTitle>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-4 sm:max-w-xl sm:p-5">
+          <DialogTitle className="pr-8 text-title">{open?.kind === 'owner' ? copy.passports.ownerTitle : (agent?.name ?? copy.ds.passport.evidence)}</DialogTitle>
           <DialogDescription className="sr-only">{open?.kind === 'owner' ? copy.passports.ownerCard.description : copy.ds.passport.evidence}</DialogDescription>
           {open?.kind === 'owner' ? (
             <PassportPanel
-              base={{ kind: 'person', name: owner.name, handle: owner.handle, issuedAt: owner.issuedAt ?? null, id: owner.zyndId }}
+              base={{ kind: 'person', name: owner.name, handle: owner.handle, issuedAt: owner.issuedAt ?? null, id: owner.zyndId, picture: owner.picture ?? null }}
               state={value.ownerState}
               result={ownerResult}
               explanation={passportExplanation('owner', ownerResult, owner.handle)}

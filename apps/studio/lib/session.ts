@@ -63,13 +63,20 @@ export interface SignedInUser {
   id: string;
   name: string;
   email: string;
+  /** The Google profile picture, when the account has one. */
+  picture: string | null;
 }
 
-export const PREVIEW_USER: SignedInUser = { id: PREVIEW_SESSION.uid, name: PREVIEW_SESSION.name, email: PREVIEW_SESSION.email };
+export const PREVIEW_USER: SignedInUser = { id: PREVIEW_SESSION.uid, name: PREVIEW_SESSION.name, email: PREVIEW_SESSION.email, picture: null };
 
 function nameOf(meta: Record<string, unknown> | undefined): string {
   const v = meta?.full_name ?? meta?.name;
   return typeof v === 'string' ? v : '';
+}
+
+function pictureOf(meta: Record<string, unknown> | undefined): string | null {
+  const v = meta?.avatar_url ?? meta?.picture;
+  return typeof v === 'string' && v.startsWith('https://') ? v : null;
 }
 
 /** The Supabase user, or null. For the pages that come before the setup cookie exists (the choice, the name step). */
@@ -77,7 +84,7 @@ export const getSignedInUser = cache(async (): Promise<SignedInUser | null> => {
   if (isPreview()) return PREVIEW_USER;
   sessionEnv();
   const { data } = await authUser();
-  return data.user ? { id: data.user.id, name: nameOf(data.user.user_metadata), email: data.user.email ?? '' } : null;
+  return data.user ? { id: data.user.id, name: nameOf(data.user.user_metadata), email: data.user.email ?? '', picture: pictureOf(data.user.user_metadata) } : null;
 });
 
 /** For pages outside the app shell: the person signed in with Google, or a redirect to sign in. */

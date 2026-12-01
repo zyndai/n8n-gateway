@@ -11,7 +11,7 @@ import { PassportProvider } from '@/components/passport-provider';
 import { useAssistants, useReviewCount } from '@/lib/queries';
 import { readinessOf } from '@/lib/status';
 
-export function AppFrame({ owner, preview, banner, children }: { owner: { name: string; handle: string; zyndId: string; issuedAt?: string | null }; preview: boolean; banner: React.ReactNode; children: React.ReactNode }) {
+export function AppFrame({ owner, preview, banner, children }: { owner: { name: string; handle: string; zyndId: string; picture?: string | null; issuedAt?: string | null }; preview: boolean; banner: React.ReactNode; children: React.ReactNode }) {
   const { data: assistants } = useAssistants();
   const reviewCount = useReviewCount();
   const passportAssistants = useMemo(() => (assistants ?? []).map((a) => ({ id: a.id, name: a.name, published: a.entityId !== null, networkId: a.entityId, createdAt: a.createdAt, purpose: a.purpose })), [assistants]);

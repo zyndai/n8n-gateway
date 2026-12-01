@@ -56,6 +56,7 @@ import {
   Refresh01Icon,
   RoboticIcon,
   Rocket01Icon,
+  Rotate360Icon,
   SendIcon,
   Settings01Icon,
   Share08Icon,
@@ -115,6 +116,7 @@ export const Copy = make(Copy01Icon, 'Copy');
 export const Pencil = make(Edit02Icon, 'Pencil');
 export const RefreshCw = make(Refresh01Icon, 'RefreshCw');
 export const RotateCcw = RefreshCw;
+export const FlipCard = make(Rotate360Icon, 'FlipCard');
 export const Trash2 = make(Delete02Icon, 'Trash2');
 export const Download = make(Download01Icon, 'Download');
 export const Send = make(SendIcon, 'Send');

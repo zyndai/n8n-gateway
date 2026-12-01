@@ -62,8 +62,10 @@ export interface PassportView {
   networkId: string | null;
   draft: boolean;
   state: PassportState;
-  /** What the picture is drawn from. */
+  /** What the picture is drawn from (assistants). */
   seed: string;
+  /** A person's own photo (their Google picture). Null: a plain silhouette is drawn instead. Never set for an assistant. */
+  picture: string | null;
   /** The machine strip along the bottom. */
   strip: string;
   explanation: string | null;
@@ -92,6 +94,16 @@ export function mrz(p: { kind: PassportKind; name: string; networkId: string | n
   return line.length >= STRIP_LENGTH ? line.slice(0, STRIP_LENGTH) : line.padEnd(STRIP_LENGTH, '<');
 }
 
+/** Only an https URL is drawn as a photo: anything else falls back to the silhouette. */
+export function safePicture(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Builds what a passport shows from a real identity result. A draft never carries a network ID and never reads as
  * verified, whatever else was passed in.
@@ -108,6 +120,8 @@ export function passportView(input: {
   /** The assistant's network ID, if it has one. */
   networkId?: string | null;
   explanation?: string | null;
+  /** The person's photo, if they have one. Ignored for an assistant. */
+  picture?: string | null;
   /** Whose assistant it is: the wording of the checks changes ("you signed for it" is only true of your own). */
   whose?: 'mine' | 'other';
   now?: number;
@@ -125,6 +139,7 @@ export function passportView(input: {
     draft,
     state: input.state,
     seed: identiconSeed({ fingerprint: input.result?.subject.keyFingerprint, zyndId: owner ? input.id : networkId, draftId: draft ? input.id : undefined }),
+    picture: owner ? safePicture(input.picture) : null,
     strip: mrz({ kind: input.kind, name: input.name, networkId, draft }),
     explanation: input.explanation ?? null,
     checkedAt: input.result?.checkedAt ?? null,

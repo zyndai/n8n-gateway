@@ -17,7 +17,7 @@ export default async function NamePage() {
   if (isPreview()) {
     return (
       <OnboardingFrame>
-        <NameForm initialName={user.name} handle={null} stage="name" preview />
+        <NameForm initialName={user.name} handle={null} stage="name" picture={user.picture} preview />
       </OnboardingFrame>
     );
   }
@@ -26,7 +26,7 @@ export default async function NamePage() {
   if (profile.experience !== 'guided' || profile.stage === 'done' || profile.stage === 'choose') redirect(routeFor(profile));
   return (
     <OnboardingFrame>
-      <NameForm initialName={profile.displayName ?? user.name} handle={profile.handle} stage={profile.stage} preview={false} />
+      <NameForm initialName={profile.displayName ?? user.name} handle={profile.handle} stage={profile.stage} picture={user.picture} preview={false} />
     </OnboardingFrame>
   );
 }

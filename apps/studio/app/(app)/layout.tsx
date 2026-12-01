@@ -5,7 +5,7 @@ import { readAssistants } from '@/lib/assistants';
 import { readBalances } from '@/lib/data';
 import { isPreview } from '@/lib/env';
 import { appMode } from '@/lib/mode';
-import { requireGuidedSession } from '@/lib/session';
+import { getSignedInUser, requireGuidedSession } from '@/lib/session';
 import { getStore } from '@/lib/store/server';
 
 /**
@@ -22,6 +22,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const preview = isPreview();
   // `null` = could not be read: the browser keeps what it already has, and the pages say so if it has nothing.
   const assistants = await readAssistants(session).catch(() => null);
+  // The Google picture for the person's passport. Supabase's answer is shared with the session check, so this is no extra call.
+  const picture = preview ? null : await getSignedInUser().then((u) => u?.picture ?? null, () => null);
 
   return (
     <AppQueryProvider
@@ -36,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }}
     >
       <AppFrame
-        owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did, issuedAt: store.accounts.get(session.uid)?.createdAt ?? null }}
+        owner={{ name: session.name || session.handle, handle: session.handle, zyndId: session.did, picture, issuedAt: store.accounts.get(session.uid)?.createdAt ?? null }}
         preview={preview}
         banner={preview ? <div className="bg-track py-1 text-center text-small text-foreground">{copy.preview.banner}</div> : null}
       >

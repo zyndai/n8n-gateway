@@ -15,14 +15,17 @@ import { cn } from '@/lib/utils';
 
 const t = copy.home.today;
 
-function Tile({ label, value, muted, href, title }: { label: string; value: string; muted?: boolean; href?: string; title?: string }) {
-  const cls = cn('text-lead font-semibold tabular-nums', muted && 'text-muted-foreground');
+// Hairlines between the tiles: a 2 x 2 grid while the strip is narrow, one row of four once it has room (its own width, not the window's).
+const divider = ['', 'border-l', 'border-t @lg:border-t-0 @lg:border-l', 'border-l border-t @lg:border-t-0'];
+
+function Tile({ index, label, value, muted, href, title }: { index: number; label: string; value: string; muted?: boolean; href?: string; title?: string }) {
+  const cls = cn('mt-0.5 truncate text-small font-semibold tabular-nums @2xl:text-body', muted && 'font-medium text-muted-foreground');
   return (
-    <div className="bg-card px-4 py-3">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className={cls} {...(title && !href ? { title } : {})}>
+    <div className={cn('min-w-0 border-border px-3 py-2.5 @2xl:px-4 @2xl:py-3', divider[index])}>
+      <dt className="truncate text-caption text-muted-foreground">{label}</dt>
+      <dd className={cls} title={title ?? value}>
         {href ? (
-          <Link href={href} {...(title ? { title } : {})} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href={href} className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             {value}
           </Link>
         ) : (
@@ -41,18 +44,20 @@ export function TodayStripView({ data, sample, className }: { data: TodayView; s
   const paid = money(data.outUsd, '');
   return (
     <section aria-labelledby={headingId} className={className}>
-      <div className="mb-2 flex items-center gap-2">
-        <h2 id={headingId} className="text-small font-medium text-muted-foreground">
-          {t.title}
-        </h2>
-        {sample ? <SampleBadge label={t.sample} /> : null}
+      <div className="@container overflow-hidden rounded-card border border-border bg-card">
+        <div className="flex items-center gap-2 border-b border-border bg-track px-3 py-2 @2xl:px-4">
+          <h2 id={headingId} className="text-caption font-semibold tracking-wider text-muted-foreground uppercase">
+            {t.title}
+          </h2>
+          {sample ? <SampleBadge label={t.sample} /> : null}
+        </div>
+        <dl className="grid grid-cols-2 @lg:grid-cols-4">
+          <Tile index={0} label={t.came} value={came.value} muted={came.muted} {...(came.title ? { title: came.title } : {})} />
+          <Tile index={1} label={t.paid} value={paid.value} muted={paid.muted} {...(paid.title ? { title: paid.title } : {})} />
+          <Tile index={2} label={t.working} value={t.workingValue(data.working)} muted={data.working === 0} />
+          <Tile index={3} label={t.waiting} value={t.waitingValue(data.waiting)} muted={data.waiting === 0} {...(data.waiting > 0 ? { href: '/review', title: t.openReview } : {})} />
+        </dl>
       </div>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border md:grid-cols-4">
-        <Tile label={t.came} value={came.value} muted={came.muted} {...(came.title ? { title: came.title } : {})} />
-        <Tile label={t.paid} value={paid.value} muted={paid.muted} {...(paid.title ? { title: paid.title } : {})} />
-        <Tile label={t.working} value={t.workingValue(data.working)} muted={data.working === 0} />
-        <Tile label={t.waiting} value={t.waitingValue(data.waiting)} muted={data.waiting === 0} {...(data.waiting > 0 ? { href: '/review', title: t.openReview } : {})} />
-      </dl>
       {data.note ? (
         <Link href="/notebook" title={t.openNotebook} className="mt-2 flex items-start gap-2 rounded-lg px-1 py-1 text-small text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <BookOpenCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -71,6 +76,6 @@ export function TodayStrip({ className }: { className?: string }) {
   const q = useToday();
   const { mode } = useQueryEnv();
   if (q.isError && q.data === undefined) return <p className={cn('text-center text-small text-muted-foreground', className)}>{t.failed}</p>;
-  if (q.data === undefined) return <div className={cn('h-[88px] rounded-card border border-border bg-card', className)} aria-hidden />;
+  if (q.data === undefined) return <div className={cn('h-[132px] rounded-card border border-border bg-card sm:h-[96px]', className)} aria-hidden />;
   return <TodayStripView data={q.data} sample={mode === 'preview'} {...(className ? { className } : {})} />;
 }

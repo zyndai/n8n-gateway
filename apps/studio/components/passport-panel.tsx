@@ -38,7 +38,8 @@ export function PassportPanel({
   const { frame, running } = useVerifySequence(result, checking);
   const shown: PassportState = running ? 'checking' : state;
   const view: PassportView = passportView({ ...base, state: shown, result, explanation, ...(whose ? { whose } : {}) });
-  const showChecks = !view.draft && (checking || (frame !== null && frame.shown > 0));
+  // The checks tick in under the card while a check runs; afterwards they live on the back and the summary line shows here.
+  const showChecks = !view.draft && running;
   const retry = state === 'failed' || state === 'unavailable';
   return (
     <Passport
