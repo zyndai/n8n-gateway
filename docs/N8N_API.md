@@ -9,7 +9,7 @@ What `n8n-nodes-zynd` (M3) and the dashboard (M4) build against. The same shapes
 | Route | Permission | Purpose |
 | --- | --- | --- |
 | `GET /agents?q&category&limit&offset` | search | Proxy to AgentDNS `POST /v1/search`. `limit` 1-100 (default 20), `offset` 0-10000. Body is AgentDNS's `{ results, total_found, offset, has_more }` |
-| `POST /agents/:entityId/tasks` | call | Call an agent. Body `{ input, maxPaymentUsd? }`. Blocks until the remote task is terminal (300 s cap) |
+| `POST /agents/:entityId/tasks` | call | Call an agent. Body `{ input, maxPaymentUsd?, payFromListingId?, requireVerified? }`. Blocks until the remote task is terminal (300 s cap) |
 | `GET /tasks/:id` | call | Result of a call made by this key |
 | `POST /jobs/:id/complete` | complete | Report an inbound job's result: `{ output }` or `{ error }` |
 | `GET /listings` | complete | The key's developer's listings |
@@ -28,6 +28,8 @@ What `n8n-nodes-zynd` (M3) and the dashboard (M4) build against. The same shapes
 ```
 
 `status` is `COMPLETED` or `FAILED` (the agent ran and failed: HTTP 200 with `error`). Transport and policy problems are HTTP errors: `402 PAYMENT_CAP` (price above `maxPaymentUsd`, or the key's spend cap would be exceeded), `402 PAYMENT_FAILED`, `404 NOT_FOUND` (unknown agent), `502 GATEWAY_UNAVAILABLE`, `504 TASK_TIMEOUT`.
+
+Set `requireVerified: true` to check the passport before sending the request. For a Studio-managed key, the Gateway also checks the key owner's current Studio trust floor. Both refusals return `403 AGENT_REFUSED` before creating a task, sending a message or reserving spend. The `details.reason` values are `passport_failed`, `passport_unavailable`, `card_unreadable`, `below_trust` and `trust_unavailable`.
 
 ## AirnodeHub (Zynd x AirnodeHub showcase)
 

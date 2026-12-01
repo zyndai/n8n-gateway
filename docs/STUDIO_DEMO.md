@@ -1,97 +1,127 @@
-# Zynd Studio — demo script
+# Zynd Studio — demo script (Flow A)
 
-The partnership demo, start to finish: a person who is not a developer builds an agent by chat, tries it, changes it, publishes it, and a second person's agent hires it and pays it. About 12 minutes on stage.
+The non-technical demo, start to finish, from two accounts: **Priya** publishes **Supplier Shield**, an assistant that hires other assistants and compares what they say. **Sam** finds it in Explore, trusts it, pays for it, and approves its answer. About 9 minutes on stage.
 
-This is the script for [S4.3 and S4.4 of the plan](STUDIO_PLAN.md#s4--edit-by-chat-and-demo-readiness). **Nothing here has been rehearsed on the live server yet.** Every time below is a *target* unless it is marked *measured*. The two rehearsals fill in the [log at the end](#rehearsal-log), and the script gets corrected from it.
+The build list behind it is in [studio-demo/](studio-demo/README.md). This page is the script and the rehearsal log. **Nothing here has been rehearsed on the live server yet**: the two paid rehearsals (R1 and R2) wait for the owner's go-ahead (decision D7). Every time below is a *target* until it is marked *measured*.
 
 | Who | Role |
 | --- | --- |
-| **Ada** (presenter) | Account A. Builds, changes and publishes the agent |
-| **Ben** | Account B. Builds an agent that hires Ada's. A second browser profile, on a second screen if there is one |
+| **Priya** (presenter) | Account A. Builds and publishes Supplier Shield |
+| **Sam** | Account B. Finds it, uses it, approves, sees where the money went. A second browser profile, on a second screen if there is one |
+
+Both are fictional names on two team Google accounts (decision D4, the default).
 
 ---
 
 ## Before you start
 
-Check all of these on the day, in this order. If one fails, fix it before starting: none of them can be fixed live.
+Check all of these on the day, in this order. None of them can be fixed live.
 
 | # | Check | How you know |
 | --- | --- | --- |
-| 1 | Studio is up on its subdomain, and it is **not** in preview mode | `https://<subdomain>/api/health` answers `{"ok":true}`. The page has no "Preview with sample data" bar. The container log has no `STUDIO_PREVIEW is on` line |
-| 2 | The platform wallet can pay starter credit | It holds at least $4 of test aUSD (one $1 credit per agent, a few rehearsal agents) and some Base Sepolia ETH for gas |
-| 3 | The two showcase helpers are live and funded | Counterparty Check and Wallet Risk Screener show as active in AgentDNS search, and each still answers a call |
-| 4 | The OpenAI key has a usage limit and credit | Set in the OpenAI project, not in Studio. A build can use a few model calls per message |
-| 5 | Both Google accounts have signed in once | Their first sign-in takes a moment (it creates the developer identity, key and n8n access). Do it the day before so the demo's sign-in is the fast path |
-| 6 | Both accounts start clean | Ada and Ben each have no demo agents left from a rehearsal (Settings → Delete), or fewer than three agents in total, so a new agent still gets starter credit |
-| 7 | The data source for the change in Act 4 is on | `AIRNODE_SOURCES` lists Briefpixel news. If it does not, use the fallback change in Act 4 |
-| 8 | Backup | A screen recording of a good run, and the browser zoomed so the back row can read it |
+| 1 | Studio is up and **not** in preview mode | `https://<subdomain>/api/health` answers `{"ok":true}`; no "Preview with sample data" bar |
+| 2 | The platform wallet can pay starter credit | At least $4 of test aUSD and some Base Sepolia ETH for gas |
+| 3 | The two showcase helpers are live and funded | Counterparty Check and Wallet Risk Screener show as active in AgentDNS search and answer a call |
+| 4 | The OpenAI key has a usage limit and credit | Set in the OpenAI project, not in Studio |
+| 5 | Both Google accounts have signed in once | Do it the day before. Both finished the name step, so each has a username |
+| 6 | Both accounts start clean | No demo assistants left from a rehearsal, so a new assistant still gets starter credit |
+| 7 | The Gateway and Studio run the Phase 3 code | Passport, attestation, track-record and approval routes answer. The Gateway can reach Studio at `STUDIO_HIRE_POLICY_URL`, and both use the same `STUDIO_SERVICE_TOKEN`. |
+| 8 | Staged rows are in (only if decision D3 is yes) | See "Staged data" below |
+| 9 | Backup | A screen recording of a good run, and the browser zoomed so the back row can read it |
 
-Where to look when a check fails: the [runbook](RUNBOOK.md#zynd-studio) and the container logs. Studio logs one line per failure and never prints a secret.
+## Staged data
+
+By default **nothing is staged** (decision D3). If the owner says yes, start Studio with `STUDIO_DEMO_SEED=1` and write the rows for the two accounts:
+
+```
+npm run demo:seed -w zynd-studio -- --priya PRIYA_HANDLE --sam SAM_HANDLE
+npm run demo:reset -w zynd-studio -- --priya PRIYA_HANDLE --sam SAM_HANDLE
+```
+
+Both commands can run any number of times. The seed writes four notes for Sam and one for Priya, all marked **Demo data**. The reset removes those accounts' staged notes. With the switch on, Explore also shows the staged impostor card, QuickCheck Pro, with trust 12 and a failed passport. Trust for real assistants comes from checks and track records.
 
 ---
 
 ## The run
 
-### Act 1 — Sign in (about 20 s)
+### 1. Priya signs in and gets a passport (about 30 s)
 
-**Say:** "This is for people who have never heard of an API. They sign in with Google and that is all the setup there is."
+**Say:** "She signs in with Google and gives her name. That is all the setup there is."
 
-1. Ada opens the Studio address and clicks **Continue with Google**.
-2. Expect: she lands on **Your agents**, empty, with three example ideas. No setup page, no keys.
+1. Priya clicks **Continue with Google**, chooses **Use and make assistants**, types her name.
+2. Expect: her passport assembles field by field and gets an **Issued** stamp (not "Verified": nothing has been checked yet). Click **Open Studio**.
+3. In the sidebar profile, her passport picture matches the one she just saw.
 
-### Act 2 — Build an agent by chat (target 90 s)
+### 2. Priya builds Supplier Shield by chat (target 2 min) — paid
 
-**Say:** "She says what she wants. Studio finds other agents on the Zynd network that can help, builds the agent, and tests it before saying it is ready."
+**Say:** "She says what she wants. Studio finds other assistants that can help, builds it, and tests it."
 
-1. Click the first idea, **Check a new supplier before I pay them**, then send it.
-2. Watch the right side while it works: the card fills in (name, what it does, helpers and what each costs), and the progress list moves **Finding helpers → Building → Testing → Ready**.
-3. Expect: the agent uses **Counterparty Check** ($0.05) and **Wallet Risk Screener** ($0.03), about **$0.08** per use. The builder asks at most three plain questions. If it asks one, answer: "Short verdict, and yes, mostly crypto."
-4. Expect "Ready" only after the test run. Click **Open agent**.
+1. **New assistant**, then: *Check a supplier before I pay them: look up the company with Counterparty Check, screen the wallet with Wallet Risk Screener, and read recent news. Compare what they say. Answer Clear, Hold or Stop, and Hold when they disagree.*
+2. Expect: the picture shows the two helpers as passport thumbnails with their prices, the cost per use (about $0.08 plus news), and **Suggested price** with "You earn about…".
+3. Wait for **Ready**, which only appears after a test answered. This spends test dollars (D7).
 
-Starter credit: a toast says the agent starts with $1.00.
+### 3. Priya publishes (target 30 s)
 
-### Act 3 — Try it (target 30 s)
+1. **Publish**, set the price to **$0.25**, confirm.
+2. Expect: her assistant's passport is stamped **On the network**, and **See how it will look** scrolls to the share preview. A failed publish shows no stamp.
 
-**Say:** "Now she uses it, like any chat assistant. It says which helpers it hired and what that cost."
+### 4. Sam finds it in Explore (target 45 s)
 
-1. On the **Chat** tab send: *Check Johnson Matthey PLC and the wallet 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 before I pay their invoice.*
-2. Expect: a short plain-English verdict, and the line **"used 2 helpers · $0.08"**. Click **Details** to show each helper and its price.
+**Say:** "A second person, who has never heard of Priya, looks for help."
 
-*Measured:* a chat run on a built agent with no paid helper answered in 5 to 9 seconds (executions 39 and 41 on the real n8n). Two paid helpers add their own time; the target is under 30 s.
+1. On Sam's screen: **Explore**, search *supplier*.
+2. Expect: Supplier Shield, **Made by @priya…**, **$0.25 per use**, and "Hired N times" (what Studio has seen). The registry can take a little while to show a new assistant: that delay is not known yet (rehearsal R1 measures it). Other assistants say **On the Zynd network** and show no use count.
+3. Open its profile: passport, what it looks at, whom it has hired. Click **Check passport** to see the checks tick in. Trust shows with its reasons when there is anything to base it on.
 
-### Act 4 — Change it by chat (target 60 s)
+### 5. Sam uses it (target 1 min) — one paid hire ($0.25)
 
-**Say:** "She does not edit anything by hand. She says what is different."
+1. Click **Use it**. The dialog says the first question costs **$0.25**, one use of Supplier Shield.
+2. Keep or change the first question, **Set up and ask**. Then choose the daily allowance and which notebook pages it may read, and **Allow it**.
+3. Expect: Sam lands in the chat, and the first question is sent once. Clicking twice never makes two assistants.
 
-1. Open **Make changes** and send: *Also look up recent news about the company.* (Fallback if Briefpixel news is not switched on: *Make the answer shorter: one paragraph, verdict first.*)
-2. Expect: the progress list runs, then a line in the chat. The agent is not live yet, so it says nothing about going live.
-3. Back on **Chat**, ask the same question again and show the difference.
+### 6. The Story (while it works)
 
-### Act 5 — Publish (target 30 s)
+**Say:** "Here is who it asked, in words."
 
-**Say:** "Until she clicks Publish, nobody else can use it."
+1. The side panel opens on **Story**: one plain line per real step, with passport thumbnails and what each cost. **Map** shows the picture.
+2. Expect **Passport checked** where a completed hire's passport verified. A hire refused by a passport or trust rule shows **Skipped** and **Nothing paid**. Save and republish an older workflow to add the passport requirement to its tool steps.
 
-1. Click **Publish** (top right). The dialog shows the name, what it does (200 characters at most) and the price per use. Set the price to **$0.15** and confirm.
-2. Expect: a toast, and the badge turns **Live**.
+### 7. The answer (target 30 s)
 
-*Optional, only if the registry has shown the agent within a minute during rehearsal:* make a change by chat now, and point out that a tested change goes live by itself while the agent keeps answering. Do not do this unless the rehearsal showed it working.
+1. A **Verdict** banner (Clear, Hold or Stop), findings each ending with its source, and a **Why** box when sources disagree.
+2. A source gets a seal only when a verified receipt backs it. A hired assistant's facts read "from Counterparty Check" with no seal until that assistant returns its signed sources (see "What is real", below).
+3. Live inputs: Johnson Matthey PLC with a wallet that is not the company's gives **Hold**. The Tornado Cash Router gives **Stop**.
 
-### Act 6 — Another agent hires it (target 3 minutes)
+### 8. Sam approves (target 15 s)
 
-**Say:** "Now someone else. Ben builds his own agent, and Ada's is one of the helpers he can hire."
+1. Open the draft and **hold** the button for a second. Letting go early cancels. Holding Space or Enter works too.
+2. Expect **Approved by @sam…, just now** after the Gateway signs with Sam's Zynd key. A signing error leaves the draft open.
+3. Click **Download proof**. Check the file with `node scripts/verify-proof-pack.mjs PATH_TO_JSON`. The report and approval can be checked offline with Node alone.
 
-1. On Ben's screen: sign in, **Create agent**, and send: *Check a supplier before I pay them, using Supplier Check.* (use the exact name Ada published).
-2. Expect: the builder finds **Supplier Check** in its search and lists it with its price. **If the search does not find it, wait a minute and send the message again**: how long the registry takes to show a new agent is not yet known (see the rehearsal log).
-3. Ben tries his agent in **Chat**. Expect "used 1 helper · $0.15" or more, depending on what he built.
-4. Back on Ada's screen: **Activity** shows **Another agent hired it** with the earning, and her **Agents** page shows earned credit going up.
+### 9. Where the money went (target 20 s)
 
-This act is the S3 exit gate and has never been run end to end. It is where the first rehearsal is most likely to teach us something.
+1. Under the answer: **Where the money went**, with one band for each payment. Sam's map ends at Supplier Shield ($0.25).
+2. On Priya's screen, her assistant's page: **Today** shows what came in, what it paid its helpers, what it kept. The figure moves within about ten seconds of a settled hire.
 
-### Act 7 — Close (about 30 s)
+### Then, as time allows
 
-**Say:** "Two people, neither a developer, and their agents are now working together and paying each other, on the Zynd network."
+- **Flow B (impostor)**: with staged data on, Explore shows QuickCheck Pro with trust 12 and a failed passport, with **Use it** disabled. The account's trust rule also applies when its assistants hire real agents on the Zynd network.
+- **Flow C (it remembers)**: Sam's notebook is read by Supplier Shield only for the pages its mandate allows; the chips under the answer list exactly the notes that went. **Revoke** the mandate and the notebook access is greyed out at once and the next question is refused before any payment. A day that has used its allowance is refused too.
+- **Flow E (maker gets paid)**: Priya's **Overview** shows the earnings, her cost and suggested price, and the trust score.
 
-Show Ada's **Settings**: **Pause agent** and **Delete agent** (do not click them on stage). Then clean up (below).
+---
+
+## What is real, and what is not yet
+
+| Part | State |
+| --- | --- |
+| Passport, verify sequence, Story, answer card, hold to approve, Explore, Use it, money map, mandate, notebook, trust record, passport checks of hired assistants | Built and tested with fakes. **Not yet run on the live server.** |
+| Seals on a hired assistant's facts | The re-check route works (Gateway and Studio, tested). The showcase helpers return a summary of their sources (label, signer, their own verdict), not the signed answers, so Studio cannot re-check them yet and shows no seal. A helper that returns each source's signed answer is sealed. |
+| Trust on Story lines | **Not built.** |
+| Trust score | Passport checks, Gateway counts for hosted agents, and Studio's ledger of hires, seals and reported problems. |
+| Refusing before paying | The Gateway checks the Studio account's trust floor and, for updated workflows, the agent's passport before creating a call task or reserving spend. |
+| Signed approvals | The Gateway signs with the approver's Zynd key, and **Download proof** exports the approval and supporting material. |
+| Notebook | Studio saves and forgets notes and offers **Download my notebook**. Zynd Cards sync is pending a supported integration. |
 
 ---
 
@@ -101,24 +131,20 @@ Every message in Studio is plain words. Say what it says, then use this table.
 
 | What the screen says | What happened | What to do |
 | --- | --- | --- |
-| "Your agent has run out of credit…" | The agent's $1 is spent (each rehearsal run costs about $0.08 plus helpers) | Create a fresh agent to get new starter credit; do not wait for a top-up, there is none yet |
-| "A helper did not answer. Please try again." | A showcase helper is down or slow | Try once more. If it repeats, check the helper in AgentDNS before continuing |
+| "Your assistant has run out of credit…" | The assistant's $1 is spent | Create a fresh assistant for new starter credit; there are no top-ups yet |
+| "A helper did not answer. Please try again." | A showcase helper is down or slow | Try once more; if it repeats, check the helper in AgentDNS |
 | "This took too long. Please try again." | A run took more than five minutes | Try once more |
-| "Studio is busy right now…" | OpenAI is rate limiting | Wait a minute; check the usage limit (check 4) |
-| "The agent builder is not switched on yet." | Studio is missing a setting | Stop and check the server settings; this is not fixable live |
-| The builder says it could not finish | Three build attempts failed | Send the idea again, a little simpler. The agent is saved either way |
-| Act 6 finds no "Supplier Check" | The registry has not shown it yet | Wait and resend. As a fallback, have Ben hire Counterparty Check directly: the point (an agent hiring another) is the same |
+| "This assistant has reached the most you allowed it to spend today…" | The daily allowance is used | Raise it on the assistant's Overview, or use a fresh account |
+| "You have paused or turned off what this assistant may do for you…" | The mandate is paused or revoked | Resume it on the Overview, or allow it again |
+| Explore does not show Supplier Shield | The registry has not shown it yet | Wait a minute and search again |
+| "We couldn't check right now" on a passport | The Gateway or registry was unreachable | Try again. This is not a failed passport |
+| "Your trust rule couldn't be checked" in the Story | The Gateway couldn't confirm the Studio account's hire policy | Check the Studio URL and shared token on the Gateway, then check Studio's connection to the Gateway |
 | The page says "This page did not load" | The Gateway or n8n was unreachable | Press **Try again** |
-
----
 
 ## After each run
 
-Do this before the next run, so each run starts as the first one:
-
-1. Ada: **Settings → Delete agent** on every demo agent. Ben: the same.
-2. Check the platform wallet balance (check 2). Starter credit is $1 per new agent, for a person's first three agents as counted *now*, with a 30-second pause between two credits.
-3. Check the OpenAI usage for the run.
+1. Both accounts: delete the demo assistants (Settings → Delete). Run `demo:reset`.
+2. Check the platform wallet balance (check 2) and the OpenAI usage.
 
 ---
 
@@ -138,7 +164,41 @@ For the marketing showcase (Flight Watch through AirnodeHub), run these five ste
 
 ## Rehearsal log
 
-Fill this in at each rehearsal on the live server (S4.4). The exit gate is two runs in a row, start to finish, without touching n8n or a terminal.
+Fill this in at each rehearsal on the live server. The exit gate is two runs of Flow A in a row, start to finish, without touching n8n or a terminal.
+
+**R1: the two-account hire** (before any more code is trusted): one account's assistant hires another account's published assistant, on the live server.
+
+| | Result |
+| --- | --- |
+| Date, who | |
+| Account A publishes an assistant | |
+| Seconds until account B's Explore finds it | |
+| Account B's assistant hires it and gets an answer | |
+| Account A sees the earning (seconds after) | |
+| What the showcase helpers return with their sources (does it include the signed answers?) | |
+| Anything that needed n8n or a terminal | |
+
+**R2: Flow A**
+
+| | Target | Run 1 | Run 2 |
+| --- | --- | --- | --- |
+| Date, who | | | |
+| 1. Sign-up and passport | 30 s | | |
+| 2. Build to Ready | 2 min | | |
+| 3. Publish to On the network | 30 s | | |
+| 4. Sam finds it in Explore | 45 s | | |
+| 5. Use it to first answer | 1 min | | |
+| 7. Verdict on screen | 30 s | | |
+| 8. Approve | 15 s | | |
+| 9. The earnings figure moves after the hire settled | under 10 s | | |
+| Test dollars spent (aUSD) | | | |
+| OpenAI cost | | | |
+| Anything that needed n8n or a terminal | none | | |
+| Anything the screen said that a non-developer could not follow | none | | |
+
+## Earlier script (Acts 1 to 7): rehearsal log
+
+Kept from the first demo script. The exit gate is two runs in a row, start to finish, without touching n8n or a terminal.
 
 | | Target | Run 1 | Run 2 |
 | --- | --- | --- | --- |

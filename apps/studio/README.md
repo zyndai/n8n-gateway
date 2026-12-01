@@ -12,6 +12,8 @@ npm run lint:studio && npm run typecheck:studio && npm run test:studio && npm ru
 
 Settings are in [`.env.example`](.env.example). The Gateway needs `STUDIO_SERVICE_TOKEN` and `AGENTDNS_WEBHOOK_SECRET` set to accept Studio's setup call (`POST /internal/v1/provision`, [LLD](../../docs/LLD.md#dashboard--gateway-internal-api-g9)).
 
+For Studio-managed hires, set `STUDIO_HIRE_POLICY_URL` on the Gateway to a Studio origin it can reach. The two services use the same `STUDIO_SERVICE_TOKEN`, with a credential derived specifically for the hire-policy request. Compose defaults the URL to `http://studio:3100`. Studio-managed hires are refused if the Gateway can't reach Studio or check the account's policy.
+
 ## Layout
 
 | Path | What |
