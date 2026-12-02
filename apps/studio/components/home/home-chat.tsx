@@ -37,7 +37,7 @@ export function HomeChat({ name, assistants, reviewCount, hasAssistants, reviewe
           <TodayStrip />
         </div>
       ) : null}
-      <div className="reveal-soft" style={{ '--i': 1 } as React.CSSProperties}>
+      <div className="reveal-soft" style={{ '--i': 1 } as React.CSSProperties} data-tour="ask">
         <HomeComposer assistants={assistants} />
       </div>
       <ul className="grid gap-3 sm:grid-cols-3" aria-label={s.label}>

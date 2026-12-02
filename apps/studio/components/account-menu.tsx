@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, Settings, ShieldCheck } from '@/components/icons';
+import { LogOut, Rocket, Settings, ShieldCheck } from '@/components/icons';
 import type { ProfileMenuItem } from '@/components/ds';
 import { usePassports } from '@/components/passport-provider';
 import { copy } from '@/lib/copy';
@@ -23,6 +23,7 @@ export function useAccountMenu(preview: boolean): ProfileMenuItem[] {
   return [
     { label: copy.shell.yourPassport, icon: ShieldCheck, onSelect: openOwner },
     { label: copy.shell.settings, icon: Settings, href: '/settings' },
+    { label: copy.shell.tour, icon: Rocket, href: '/home?tour=1' },
     ...(preview ? [] : [{ label: copy.shell.signOut, icon: LogOut, destructive: true, onSelect: signOut }]),
   ];
 }

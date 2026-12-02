@@ -2,18 +2,22 @@
 
 // Explore (C6): search, then cards. Reads the browser's data cache; the words typed are sent once the person stops typing.
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Compass, Search } from '@/components/icons';
 import { EmptyState } from '@/components/ds';
 import { Bone } from '@/components/ds/skeletons';
 import { ExploreCardView } from '@/components/explore-card';
 import { PageFrame } from '@/components/page-frame';
 import { Button } from '@/components/ui/button';
+import { SegmentedControl } from '@/components/ui/segmented';
+import type { ExploreKind } from '@/lib/contracts';
 import { copy } from '@/lib/copy';
+import { EXPLORE_PAGE } from '@/lib/explore-view';
 import { useExplore } from '@/lib/queries';
 
 export function ExploreGridSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label={copy.explore.title}>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label={copy.explore.title}>
       {[0, 1, 2].map((i) => (
         <div key={i} className="space-y-3 rounded-card border border-border bg-card p-4">
           <div className="flex items-center gap-3">
@@ -29,14 +33,31 @@ export function ExploreGridSkeleton() {
 }
 
 export function ExploreContent() {
+  const params = useSearchParams();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
+  // The tab lives in the URL (`/explore?tab=services`), so back, refresh and links keep it.
+  const [kind, setKind] = useState<ExploreKind>(params.get('tab') === 'services' ? 'service' : 'agent');
+  // "Show more" is remembered for one search and tab only: any other starts from the first page again.
+  const [more, setMore] = useState({ key: '', extra: 0 });
+  const here = `${q}|${kind}`;
+  const limit = EXPLORE_PAGE + (more.key === here ? more.extra : 0);
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 350);
     return () => clearTimeout(t);
   }, [text]);
-  const { data, isError, isFetching, refetch } = useExplore(q);
+  const { data, isError, isFetching, refetch } = useExplore(q, kind, limit);
   const loading = data === undefined && !isError;
+  const cards = data?.cards ?? [];
+  const chooseKind = (next: ExploreKind) => {
+    setKind(next);
+    const url = new URL(window.location.href);
+    if (next === 'service') url.searchParams.set('tab', 'services');
+    else url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url);
+  };
+  const t = copy.explore;
+  const tab = (k: ExploreKind) => (data ? `${t.tabs[k]} · ${data.counts[k]}` : t.tabs[k]);
 
   return (
     <PageFrame className="space-y-6">
@@ -70,8 +91,18 @@ export function ExploreContent() {
           {copy.explore.search}
         </Button>
       </form>
+      <SegmentedControl
+        kind="radios"
+        label={t.tabsLabel}
+        value={kind}
+        onChange={chooseKind}
+        options={[
+          { value: 'agent', label: tab('agent') },
+          { value: 'service', label: tab('service') },
+        ]}
+      />
       <div aria-live="polite" className="sr-only">
-        {data ? copy.explore.results(data.length) : ''}
+        {data ? t.results(data.total, kind) : ''}
       </div>
       {isError && data === undefined ? (
         <EmptyState icon={Compass} title={copy.explore.error}>
@@ -81,14 +112,24 @@ export function ExploreContent() {
         </EmptyState>
       ) : loading ? (
         <ExploreGridSkeleton />
-      ) : data && data.length === 0 ? (
-        <EmptyState icon={Compass} title={q ? copy.explore.empty : copy.explore.emptyAll} />
+      ) : cards.length === 0 ? (
+        <EmptyState icon={Compass} title={q ? t.empty : t.emptyAll} />
       ) : (
-        <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${isFetching ? 'opacity-70' : ''}`}>
-          {data?.map((c) => (
-            <ExploreCardView key={c.entityId} card={c} />
-          ))}
-        </div>
+        <>
+          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 ${isFetching ? 'opacity-70' : ''}`}>
+            {cards.map((c) => (
+              <ExploreCardView key={c.entityId} card={c} />
+            ))}
+          </div>
+          {data && data.total > cards.length ? (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <p className="text-small text-muted-foreground">{t.showing(cards.length, data.total)}</p>
+              <Button variant="outline" disabled={isFetching} onClick={() => setMore({ key: here, extra: limit })}>
+                {t.showMore}
+              </Button>
+            </div>
+          ) : null}
+        </>
       )}
     </PageFrame>
   );

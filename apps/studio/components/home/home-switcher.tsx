@@ -5,10 +5,11 @@
 // refresh and links work. Chat fades out first (about 180 ms), then the other mode plays its own entrance.
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { LiveBadge } from '@/components/ds';
+import { LiveBadge, ToolbarPortal, useInToolbarShell } from '@/components/ds';
 import { usePrefersReducedMotion } from '@/components/home/use-count-up';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { copy } from '@/lib/copy';
+import { cn } from '@/lib/utils';
 
 export type HomeView = 'chat' | 'overview';
 
@@ -38,19 +39,28 @@ export function HomeSwitcher({ chat, overview, live }: { chat: React.ReactNode; 
   };
 
   const t = copy.home.switch;
+  const inShell = useInToolbarShell();
+  const tabs = (
+    <SegmentedControl
+      kind="tabs"
+      label={t.label}
+      value={wanted}
+      onChange={select}
+      options={[
+        { value: 'chat', label: t.chat, controls: 'home-chat' },
+        { value: 'overview', label: t.overview, controls: 'home-overview' },
+      ]}
+    />
+  );
   return (
     <ViewContext.Provider value={shown}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          kind="tabs"
-          label={t.label}
-          value={wanted}
-          onChange={select}
-          options={[
-            { value: 'chat', label: t.chat, controls: 'home-chat' },
-            { value: 'overview', label: t.overview, controls: 'home-overview' },
-          ]}
-        />
+      {/* From sm up the switch sits in the middle of the toolbar and the live count beside the bell; phones keep them here. */}
+      <ToolbarPortal slot="center">{tabs}</ToolbarPortal>
+      <ToolbarPortal slot="end">
+        <LiveBadge count={live} />
+      </ToolbarPortal>
+      <div className={cn('flex flex-wrap items-center justify-between gap-3', inShell && 'sm:hidden')}>
+        {tabs}
         <LiveBadge count={live} />
       </div>
       <div id="home-chat" role="tabpanel" hidden={shown !== 'chat'} className={shown === 'chat' && leaving ? 'leave' : undefined}>

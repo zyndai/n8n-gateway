@@ -88,4 +88,23 @@ describe('passOnInstructions', () => {
     expect(text).toMatch(/source/);
     expect(text.length).toBeLessThan(1500);
   });
+  it('finds the card of an agent only Explore lists (no search hit) through its registry entry', async () => {
+    const { deps, made } = setup({ found: [] });
+    const asked: string[] = [];
+    const registry = {
+      ...deps.registry,
+      entities: async () => [{ entityId: SHIELD.entityId, name: 'Supplier Shield', summary: 'Checks a supplier', entityUrl: 'https://gw.test/a/shield' }],
+      cardFromHit: async (h: { url: string }) => (asked.push(h.url), SHIELD),
+    };
+    const out = await adoptHelper({ ...deps, registry }, 'sam', SHIELD.entityId, 'key-12345678');
+    expect(out).toMatchObject({ name: 'Supplier Shield', reused: false });
+    expect(asked).toEqual(['https://gw.test/a/shield']);
+    expect(made).toEqual([SHIELD]);
+  });
+  it('says not found when the registry entry has no readable card, and lets the key be used again', async () => {
+    const { deps, made } = setup({ found: [] });
+    const registry = { ...deps.registry, entities: async () => [{ entityId: SHIELD.entityId, name: 'x', summary: '', entityUrl: 'https://gw.test/a/shield' }], cardFromHit: async () => null };
+    await expect(adoptHelper({ ...deps, registry }, 'sam', SHIELD.entityId, 'key-12345678')).rejects.toMatchObject({ code: 'not-found' });
+    expect(made).toHaveLength(0);
+  });
 });

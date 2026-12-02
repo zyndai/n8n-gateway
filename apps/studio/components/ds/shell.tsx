@@ -4,6 +4,7 @@
 // slim sticky toolbar over every page. Presentational only: pages decide what goes in it.
 import Link from 'next/link';
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronsUpDown, CloudOff, Menu, Plus, Shield, ShieldAlert, ShieldCheck, UserRound, type IconComponent } from '@/components/icons';
 import { Logo } from '@/components/logo';
 import { Avatar, AvatarBadge, AvatarFallback } from '@/components/ui/avatar';
@@ -17,6 +18,21 @@ import type { PassportState, Readiness } from '@/lib/contracts';
 import { cn } from '@/lib/utils';
 
 // ------------------------------------------------------------------------------------------------ AppShell
+
+type ToolbarSlots = { center: HTMLElement | null; end: HTMLElement | null };
+const ToolbarSlotsContext = React.createContext<ToolbarSlots | null>(null);
+
+/** True inside an AppShell: a page can then put its own controls in the toolbar with ToolbarPortal. */
+export const useInToolbarShell = () => React.useContext(ToolbarSlotsContext) !== null;
+
+/**
+ * Puts a page's own controls in the toolbar (from sm up): `center` sits in the middle of the bar, `end` just before the
+ * bell. Outside an AppShell, or before the bar has mounted, it draws nothing.
+ */
+export function ToolbarPortal({ slot, children }: { slot: keyof ToolbarSlots; children: React.ReactNode }) {
+  const node = React.useContext(ToolbarSlotsContext)?.[slot] ?? null;
+  return node ? createPortal(children, node) : null;
+}
 
 export function AppShell({
   sidebar,
@@ -36,7 +52,11 @@ export function AppShell({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [center, setCenter] = React.useState<HTMLElement | null>(null);
+  const [end, setEnd] = React.useState<HTMLElement | null>(null);
+  const slots = React.useMemo(() => ({ center, end }), [center, end]);
   return (
+    <ToolbarSlotsContext.Provider value={slots}>
     <div className="min-h-dvh bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-sidebar-border bg-sidebar lg:block" aria-label="Main">
@@ -63,12 +83,16 @@ export function AppShell({
           </span>
           {toolbarStart ? <div className="hidden items-center gap-2 sm:flex">{toolbarStart}</div> : null}
           <span className="flex-1" />
+          {/* Page controls: centred in the bar, and one more just before the bell (sm and up). Empty unless a page fills them. */}
+          <div ref={setCenter} className="pointer-events-none absolute inset-y-0 left-1/2 hidden -translate-x-1/2 items-center empty:hidden sm:flex [&>*]:pointer-events-auto" />
+          <div ref={setEnd} className="hidden items-center empty:hidden sm:flex" />
           {toolbarEnd ? <div className="flex items-center gap-1">{toolbarEnd}</div> : null}
         </header>
         {banner}
         <main className={cn('min-w-0', className)}>{children}</main>
       </div>
     </div>
+    </ToolbarSlotsContext.Provider>
   );
 }
 
@@ -195,6 +219,7 @@ export function ProfileSelector({ name, handle, passport, seed, menu }: { name: 
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          data-tour="profile"
           className="flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-2 pr-2.5 text-left transition-colors duration-[140ms] outline-none hover:bg-track focus-visible:ring-2 focus-visible:ring-ring"
         >
           {seed ? (

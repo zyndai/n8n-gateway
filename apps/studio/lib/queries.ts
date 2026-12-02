@@ -3,9 +3,9 @@
 // exist, and the layout fills the cache on a full page load (see components/query-provider.tsx).
 //
 // Fresh for 30 s, kept for 30 minutes, refetched when the tab comes back, and no timer runs while the tab is hidden.
-import { QueryClient, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, keepPreviousData, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
-import type { ActivityItemView, BalanceView, ExploreCard, ExploreProfile, IdentityOverview, IdentityResult, InboxItem, TodayView } from './contracts';
+import type { ActivityItemView, BalanceView, ExploreKind, ExploreProfile, ExploreResult, IdentityOverview, IdentityResult, InboxItem, TodayView } from './contracts';
 import type { MandateView } from './mandate-view';
 import type { MemoryFact } from './store/memory';
 import { SAMPLE_ACTIVITY, sampleExplore, sampleExploreProfile, sampleFeed, sampleToday } from './sample';
@@ -21,7 +21,7 @@ export const keys = {
   identity: ['identity'] as const,
   agentActivity: (id: string) => ['agent-activity', id] as const,
   network: (id: string) => ['network', id] as const,
-  explore: (q: string) => ['explore', q] as const,
+  explore: (q: string, kind: ExploreKind, limit: number) => ['explore', q, kind, limit] as const,
   earnings: (id: string, days: number) => ['earnings', id, days] as const,
   notebook: ['notebook'] as const,
   mandate: (id: string) => ['mandate', id] as const,
@@ -91,7 +91,11 @@ export const fetchBalances = (fresh = false, signal?: AbortSignal) => getJson<Ba
 export const fetchIdentity = (signal?: AbortSignal) => getJson<IdentityOverview>('/api/identity', signal);
 export const fetchAgentActivity = async (id: string, signal?: AbortSignal) => (await getJson<{ items: ActivityItem[] }>(`/api/agents/${encodeURIComponent(id)}/activity`, signal)).items;
 
-export const fetchExplore = async (q: string, signal?: AbortSignal) => (await getJson<{ cards: ExploreCard[] }>(`/api/explore${q ? `?q=${encodeURIComponent(q)}` : ''}`, signal)).cards;
+export const fetchExplore = (q: string, kind: ExploreKind, limit: number, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ kind, limit: String(limit) });
+  if (q) params.set('q', q);
+  return getJson<ExploreResult>(`/api/explore?${params}`, signal);
+};
 export const fetchExploreProfile = (id: string, signal?: AbortSignal) => getJson<ExploreProfile>(`/api/explore/${encodeURIComponent(id)}`, signal);
 
 export const fetchToday = (signal?: AbortSignal) => getJson<TodayView>('/api/today', signal);
@@ -188,12 +192,14 @@ export function useIdentity() {
 }
 
 /** Assistants to find, with the words typed (none: the usual list). Kept for 30 s, read again when the tab returns. Preview shows the sample. */
-export function useExplore(q: string) {
+export function useExplore(q: string, kind: ExploreKind, limit: number) {
   const { mode } = useQueryEnv();
   return useQuery({
-    queryKey: keys.explore(q),
-    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleExplore(q)) : fetchExplore(q, signal)),
+    queryKey: keys.explore(q, kind, limit),
+    queryFn: ({ signal }) => (mode === 'preview' ? Promise.resolve(sampleExplore(q, kind, limit)) : fetchExplore(q, kind, limit, signal)),
     enabled: mode !== 'off',
+    // Switching tabs or showing more keeps the cards already on screen until the next ones arrive.
+    placeholderData: keepPreviousData,
   });
 }
 

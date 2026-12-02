@@ -29,6 +29,20 @@ Check all of these on the day, in this order. None of them can be fixed live.
 | 8 | Staged rows are in (only if decision D3 is yes) | See "Staged data" below |
 | 9 | Backup | A screen recording of a good run, and the browser zoomed so the back row can read it |
 
+## What Explore shows
+
+Explore lists what *other* people put on the network, never the signed-in person's own, in two tabs (**Assistants** and **Services**). It reads three places:
+
+| Source | What | How |
+| --- | --- | --- |
+| The Gateway's directory | Agents other people registered through this Gateway: name, summary, price, maker's handle, online | `GET /internal/v1/directory` (session token, 60 reads a minute per person). Public facts only: no webhook, workflow or key index. The caller's own agents are left out by the Gateway |
+| The Zynd registry's full list | Every agent and service on the network, online or not (about 1,000, mostly offline) | `GET {AGENTDNS_URL}/v1/entities`, read four pages at a time and kept for 10 minutes by Studio |
+| Example listings | 10 assistants and 8 services, all labelled **Demo data**, never usable | `lib/demo.ts`. On by default; turn off with `STUDIO_FAKE_LISTINGS=0` |
+
+Order: the Gateway's online agents (Studio-made first, then most hired), then the examples, then the registry's online ones, then everything offline. Services from the registry are not hired from Studio yet, so their page says so. A registry agent can be set up from Explore only when its public card is readable (that card also gives its price).
+
+If the Gateway cannot be asked (for example it runs an older build without `/directory`), Explore still shows the registry and the examples.
+
 ## Staged data
 
 By default **nothing is staged** (decision D3). If the owner says yes, start Studio with `STUDIO_DEMO_SEED=1` and write the rows for the two accounts:
@@ -160,7 +174,7 @@ For the marketing showcase (Flight Watch through AirnodeHub), run these five ste
 | 4 | Open the drafted client update and **Approve** it | Live; the held case is a labelled replay | "Approved, not sent". Then show a stale or unavailable answer arriving in **Held** (use the preview replay: `STUDIO_PREVIEW=1`) |
 | 5 | Open **See how it will look**, **Publish**, then **Check its passport** | Publish and verify live; reliability and earnings are **samples** | The passport now verifies. Say clearly that "97% sample reliability" and the earnings split are illustrations |
 
-**Before the run:** the platform wallet holds test aUSD; `AIRNODE_SOURCES` has the flight source; the Gateway has `X402_ASSET` set to aUSD and `AIRNODE_PATH_HOSTS` including `airnodes.api3.org`; the demo flight and date are agreed (ideally at an airport AeroDataBox tracks live, otherwise the receipt says "scheduled times only"). **After:** delete the test assistant, and note the time to the first result and where the person paused. Do the sequence three times in a row from fresh accounts before showing anyone; two colleagues who did not build it should then try it unaided (PRD §9).
+**Before the run:** the platform wallet holds test aUSD; `AIRNODE_SOURCES` has the flight source; the Gateway has `X402_ASSET` set to aUSD and `AIRNODE_PATH_HOSTS` including `airnodes.api3.org`; since Dec 2026 AirnodeHub charges USDC on Base mainnet, so the $0.05 flight check also needs `AIRNODE_NETWORK` / `AIRNODE_ASSET` set to it and a paying wallet funded in real USDC (decision D-B1 in `docs/studio-demo/AGENT_STORY.md`); the demo flight and date are agreed (ideally at an airport AeroDataBox tracks live, otherwise the receipt says "scheduled times only"). **After:** delete the test assistant, and note the time to the first result and where the person paused. Do the sequence three times in a row from fresh accounts before showing anyone; two colleagues who did not build it should then try it unaided (PRD §9).
 
 ## Rehearsal log
 

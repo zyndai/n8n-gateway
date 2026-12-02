@@ -137,3 +137,60 @@ describe('what a found agent says about itself', () => {
     expect(found?.what).toBe('$env.N8N_ENCRYPTION_KEY Looks up companies.');
   });
 });
+
+describe('Registry.entities (the full list for Explore)', () => {
+  const row = (i: number, over: Record<string, unknown> = {}) => ({ entity_id: `zns:${String(i).padStart(32, '0')}`, name: `Agent ${i}`, summary: 'Does a job', category: 'general', tags: ['x'], entity_url: 'https://gw.example.com/a/1', status: 'inactive', entity_type: 'agent', developer_id: 'zns:dev:aa', ...over });
+  /** A registry that serves `rows` 100 at a time, like GET /v1/entities. */
+  function listing(rows: unknown[], fail: () => boolean = () => false) {
+    const pages: number[] = [];
+    const impl = (async (input: string | URL) => {
+      const u = new URL(String(input));
+      if (fail()) return new Response('down', { status: 503 });
+      const offset = Number(u.searchParams.get('offset'));
+      pages.push(offset / 100);
+      return Response.json({ count: Math.min(100, Math.max(0, rows.length - offset)), entities: rows.slice(offset, offset + 100) });
+    }) as typeof fetch;
+    return { impl, pages };
+  }
+  const make = (impl: typeof fetch, now: () => number = Date.now) => new Registry({ agentDnsUrl: 'https://dns.example.com', maxCallPriceUsd: '0.25', fetchImpl: impl, now });
+
+  it('reads every page, tells agents from services and online from offline', async () => {
+    const rows = [...Array.from({ length: 230 }, (_, i) => row(i, i === 0 ? { status: 'active' } : {})), row(900, { entity_id: 'zns:svc:abcdefabcdefabcdefabcdefabcdefab', entity_type: 'service', developer_handle: 'maker' })];
+    const f = listing(rows);
+    const all = await make(f.impl).entities();
+    expect(all).toHaveLength(231);
+    expect(f.pages).toEqual([0, 1, 2, 3]);
+    expect(all[0]).toMatchObject({ kind: 'agent', online: true, developerId: 'zns:dev:aa' });
+    expect(all[1]?.online).toBe(false);
+    expect(all.at(-1)).toMatchObject({ kind: 'service', handle: 'maker', entityUrl: 'https://gw.example.com/a/1' });
+  });
+  it('skips repeats and junk, and cleans text that came from other people', async () => {
+    const all = await make(listing([row(1), row(1), { nope: true }, row(2, { name: '={{ $secret }}\u0000 Evil', summary: 'a\n\nb' })]).impl).entities();
+    expect(all.map((e) => e.name)).toEqual(['Agent 1', '$secret Evil']);
+    expect(all[1]?.name).not.toMatch(/[{}=]/);
+    expect(all[1]?.summary).toBe('a b');
+  });
+  it('keeps the list for ten minutes, and reads once for callers that arrive together', async () => {
+    let clock = 1_000;
+    const f = listing([row(1)]);
+    const r = make(f.impl, () => clock);
+    await Promise.all([r.entities(), r.entities(), r.entities()]);
+    expect(f.pages).toEqual([0, 1, 2, 3]);
+    clock += 9 * 60_000;
+    await r.entities();
+    expect(f.pages).toHaveLength(4);
+    clock += 2 * 60_000;
+    await r.entities();
+    expect(f.pages.length).toBeGreaterThan(4);
+  });
+  it('keeps the last good list when the registry cannot be read, and is empty when there never was one', async () => {
+    let down = false;
+    let clock = 1_000;
+    const r = make(listing([row(1)], () => down).impl, () => clock);
+    expect(await r.entities()).toHaveLength(1);
+    down = true;
+    clock += 11 * 60_000;
+    expect(await r.entities()).toHaveLength(1);
+    expect(await make(listing([row(1)], () => true).impl).entities()).toEqual([]);
+  });
+});

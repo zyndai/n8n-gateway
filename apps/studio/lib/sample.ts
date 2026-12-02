@@ -3,6 +3,7 @@ import type { ActivityItem, Agent, ChatTurn, Helper } from './types';
 import type { Activity, BuildEvent, Part, PartState } from './builder/events';
 import { copy } from './copy';
 import { trustScore } from './trust';
+import { fakeListings } from './demo';
 import type { NetCall, ToolView } from './network';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -280,13 +281,17 @@ export const SAMPLE_EXPLORE: import('./contracts').ExploreCard[] = [
   sampleCard('cccc', 'Wallet Risk Screener', 'Screens a payment address for risk.', '0.03'),
 ];
 
-export function sampleExplore(q: string): import('./contracts').ExploreCard[] {
+/** The preview's Explore: the three showcase assistants, then the example listings (the same ones the real Explore shows). */
+export function sampleExplore(q: string, kind: import('./contracts').ExploreKind = 'agent', limit = 48): import('./contracts').ExploreResult {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return SAMPLE_EXPLORE.filter((c) => words.every((w) => `${c.name} ${c.summary}`.toLowerCase().includes(w)));
+  const all = [...SAMPLE_EXPLORE, ...fakeListings({})].filter((c) => words.every((w) => `${c.name} ${c.summary} ${c.category}`.toLowerCase().includes(w)));
+  const of = (k: import('./contracts').ExploreKind) => all.filter((c) => (c.kind ?? 'agent') === k);
+  const list = of(kind);
+  return { cards: list.slice(0, limit), total: list.length, counts: { agent: of('agent').length, service: of('service').length } };
 }
 
 export function sampleExploreProfile(id: string): import('./contracts').ExploreProfile {
-  const card = SAMPLE_EXPLORE.find((c) => c.entityId === id) ?? (SAMPLE_EXPLORE[0] as import('./contracts').ExploreCard);
+  const card = [...SAMPLE_EXPLORE, ...fakeListings({})].find((c) => c.entityId === id) ?? (SAMPLE_EXPLORE[0] as import('./contracts').ExploreCard);
   return {
     ...card,
     purpose: card.studio ? { reads: 'Company and wallet checks', rule: 'Holds when the sources disagree', asksBefore: null } : null,

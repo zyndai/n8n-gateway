@@ -3,10 +3,14 @@ import type { ExploreCard } from './contracts';
 import { copy } from './copy';
 import { formatUsd } from './format';
 
-/** "Made by @priya", "Yours", or "On the Zynd network" for something Studio did not make. */
-export function whoLine(c: Pick<ExploreCard, 'studio' | 'maker' | 'mine'>): string {
+/** Cards per page of Explore, and the most one request may ask for. Shared by the page and the server. */
+export const EXPLORE_PAGE = 48;
+export const EXPLORE_MAX = 240;
+
+/** "Made by @priya" whenever the Gateway or the registry names a maker, "Yours", or "On the Zynd network". */
+export function whoLine(c: Pick<ExploreCard, 'maker' | 'mine'>): string {
   if (c.mine) return copy.explore.yours;
-  if (c.studio && c.maker) return copy.explore.madeBy(c.maker);
+  if (c.maker) return copy.explore.madeBy(c.maker);
   return copy.explore.onNetwork;
 }
 
@@ -15,4 +19,5 @@ export function hiresLine(c: Pick<ExploreCard, 'studio' | 'hires'>): string | nu
   return c.studio && c.hires !== null ? copy.explore.hires(c.hires) : null;
 }
 
-export const priceLine = (c: Pick<ExploreCard, 'priceUsd'>): string => copy.explore.perUse(formatUsd(c.priceUsd));
+/** "$0.05 per use", or a plain note when the price is only on the listing's own card. */
+export const priceLine = (c: Pick<ExploreCard, 'priceUsd'>): string => (c.priceUsd === null ? copy.explore.priceOnPage : copy.explore.perUse(formatUsd(c.priceUsd)));

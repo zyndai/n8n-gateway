@@ -137,6 +137,20 @@ async function send<T>(fetchImpl: typeof fetch, url: string, method: Method, tok
   return parsed as T;
 }
 
+/** One agent in the Gateway's directory (`GET /internal/v1/directory`). */
+export interface DirectoryAgent {
+  entityId: string;
+  entityUrl: string;
+  name: string;
+  summary: string;
+  category: string;
+  tags: string[];
+  priceUsd: string | null;
+  online: boolean;
+  maker: { name: string | null; handle: string | null };
+  registeredAt: string;
+}
+
 export interface DeveloperApi {
   listListings(): Promise<ListingView[]>;
   getListing(id: string): Promise<ListingView>;
@@ -166,6 +180,8 @@ export interface DeveloperApi {
   verifyAttestation(req: { listingUrl: string; operation: string; parameters?: Record<string, unknown>; attestation: Record<string, unknown> }): Promise<AttestationCheck>;
   /** The network's own counts for these agents, those it hosts only (C19). Read-only; at most 24 at a time. */
   entityRecords(entityIds: string[]): Promise<Record<string, NetworkRecord>>;
+  /** Agents other people registered through the Gateway (never this developer's own). Public facts only. */
+  directory(): Promise<DirectoryAgent[]>;
   /** Signs the person's approval with their own key (C21). The Gateway adds who and when. */
   signApproval(req: ApprovalRequest): Promise<SignedApproval>;
   /** Re-checks a signed approval, and asks the registry whether it lists the same key (C21). Read-only. */
@@ -270,6 +286,7 @@ export function createGatewayClient(cfg: GatewayConfig, fetchImpl: typeof fetch 
           const out = await call<{ verified?: unknown; requestHashMatches?: unknown; signedAt?: unknown }>('POST', '/attestations/verify', req);
           return { verified: out.verified === true, requestHashMatches: out.requestHashMatches === true, signedAt: typeof out.signedAt === 'string' ? out.signedAt : null };
         },
+        directory: async () => (await call<{ agents: DirectoryAgent[] }>('GET', '/directory')).agents ?? [],
         entityRecords: async (entityIds) => (await call<{ records: Record<string, NetworkRecord> }>('POST', '/entities/record', { entityIds })).records ?? {},
         signApproval: (req) => call('POST', '/approvals/sign', req),
         verifyApproval: (signed) => call('POST', '/approvals/verify', signed),

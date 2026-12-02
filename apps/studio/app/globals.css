@@ -524,3 +524,113 @@
     animation-duration: 0.01s;
   }
 }
+
+/* The first-run tour (components/product-tour.tsx, driver.js). Matched to the cards: hairline border, black primary
+ * button, Inter. The card is capped to the screen width minus the 16px gutters, and every line wraps, so nothing spills. */
+.driver-popover.studio-tour {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  max-width: min(360px, calc(100vw - 32px));
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  box-shadow: 0 18px 48px -18px rgb(28 28 28 / 0.35), 0 2px 6px -2px rgb(28 28 28 / 0.08);
+}
+.driver-popover.studio-tour * {
+  font-family: inherit;
+  overflow-wrap: anywhere;
+}
+.driver-popover.studio-tour .driver-popover-title {
+  margin: 0 28px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+.driver-popover.studio-tour .driver-popover-description {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.driver-popover.studio-tour .driver-popover-close-btn {
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 18px;
+  color: var(--muted-foreground);
+}
+.driver-popover.studio-tour .driver-popover-close-btn:hover {
+  background: var(--track);
+  color: var(--foreground);
+}
+.driver-popover.studio-tour .driver-popover-footer {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.driver-popover.studio-tour .driver-popover-progress-text {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.driver-popover.studio-tour .driver-popover-navigation-btns {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.driver-popover.studio-tour .driver-popover-navigation-btns button {
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-shadow: none;
+  white-space: nowrap;
+  transition: background-color 140ms;
+}
+.driver-popover.studio-tour .driver-popover-prev-btn {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.driver-popover.studio-tour .driver-popover-prev-btn:hover {
+  background: var(--track);
+}
+.driver-popover.studio-tour .driver-popover-next-btn {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.driver-popover.studio-tour .driver-popover-next-btn:hover {
+  background: var(--primary-strong);
+}
+/* driver.js focuses the card when it opens; only a keyboard user should see a ring there. */
+.driver-popover.studio-tour .driver-popover-close-btn:focus:not(:focus-visible),
+.driver-popover.studio-tour .driver-popover-navigation-btns button:focus:not(:focus-visible) {
+  outline: none;
+}
+.driver-popover.studio-tour .driver-popover-close-btn:focus,
+.driver-popover.studio-tour .driver-popover-close-btn:focus-visible {
+  outline: none;
+}
+.driver-popover.studio-tour .driver-popover-navigation-btns button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.driver-popover.studio-tour .driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--card); }
+.driver-popover.studio-tour .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--card); }
+.driver-popover.studio-tour .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--card); }
+.driver-popover.studio-tour .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--card); }

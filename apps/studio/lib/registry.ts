@@ -23,6 +23,30 @@ export interface RegistryConfig {
   now?: () => number;
 }
 
+/** One entry of the registry's full list (`GET /v1/entities`): an agent or a service, with public facts only. */
+export interface RegistryEntity {
+  entityId: string;
+  kind: 'agent' | 'service';
+  name: string;
+  summary: string;
+  category: string;
+  tags: string[];
+  /** Where it says it can be reached. May be an address Studio will never call (http, localhost). */
+  entityUrl: string | null;
+  /** The registry's own flag: it has sent a heartbeat lately. */
+  online: boolean;
+  /** `zns:dev:…` of the developer who registered it. */
+  developerId: string | null;
+  /** Its maker's registry handle, when the registry gives one. */
+  handle: string | null;
+}
+
+/** How long the full registry list is kept before it is read again, and how much of it is read. */
+const LIST_TTL_MS = 10 * 60_000;
+const LIST_PAGE = 100;
+const LIST_MAX_PAGES = 28;
+const LIST_PARALLEL = 4;
+
 interface SearchHit {
   entity_id?: unknown;
   name?: unknown;
@@ -85,6 +109,64 @@ export class Registry {
     this.now = cfg.now ?? Date.now;
   }
 
+  private list: { at: number; entities: RegistryEntity[] } | null = null;
+  private listing: Promise<RegistryEntity[]> | null = null;
+
+  /**
+   * Everything on the registry, agents and services, read page by page and kept for ten minutes. One read at a time:
+   * callers that arrive while it is being read share it. When the registry cannot be read, the last good list is kept.
+   */
+  async entities(): Promise<RegistryEntity[]> {
+    if (this.list && this.now() - this.list.at < LIST_TTL_MS) return this.list.entities;
+    this.listing ??= this.readAll()
+      .then((entities) => {
+        this.list = { at: this.now(), entities };
+        return entities;
+      })
+      .catch(() => this.list?.entities ?? [])
+      .finally(() => {
+        this.listing = null;
+      });
+    return this.listing;
+  }
+
+  private async readPage(page: number): Promise<unknown[]> {
+    const res = await this.fetchImpl(`${this.cfg.agentDnsUrl}/v1/entities?limit=${LIST_PAGE}&offset=${page * LIST_PAGE}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`The agent directory answered ${res.status}`);
+    const body = (await res.json().catch(() => null)) as { entities?: unknown[] } | null;
+    return Array.isArray(body?.entities) ? body.entities : [];
+  }
+
+  /** Reads the pages four at a time (the first read is about a thousand entries), in order, until one comes back short. */
+  private async readAll(): Promise<RegistryEntity[]> {
+    const out: RegistryEntity[] = [];
+    const seen = new Set<string>();
+    for (let first = 0; first < LIST_MAX_PAGES; first += LIST_PARALLEL) {
+      const pages = await Promise.all(Array.from({ length: Math.min(LIST_PARALLEL, LIST_MAX_PAGES - first) }, (_, i) => this.readPage(first + i)));
+      for (const rows of pages) {
+        for (const r of rows) {
+          if (!isObj(r) || typeof r.entity_id !== 'string' || typeof r.name !== 'string' || seen.has(r.entity_id)) continue;
+          seen.add(r.entity_id);
+          const kind = r.entity_type === 'service' || r.entity_id.startsWith('zns:svc:') ? 'service' : 'agent';
+          out.push({
+            entityId: r.entity_id,
+            kind,
+            name: plainText(r.name, 80) || 'Unnamed',
+            summary: plainText(r.summary, 300),
+            category: plainText(r.category, 40) || 'general',
+            tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string').slice(0, 12).map((t) => plainText(t, 40)) : [],
+            entityUrl: typeof r.entity_url === 'string' ? r.entity_url : null,
+            online: r.status === 'active',
+            developerId: typeof r.developer_id === 'string' ? r.developer_id : typeof r.owner === 'string' ? r.owner : null,
+            handle: typeof r.developer_handle === 'string' ? plainText(r.developer_handle, 60) : null,
+          });
+        }
+      }
+      if (pages.some((rows) => rows.length < LIST_PAGE)) break;
+    }
+    return out;
+  }
+
   /** A helper found earlier in this process, or undefined. `update_preview` uses it so prices are never invented. */
   lookup(entityId: string): HelperCard | undefined {
     const hit = this.cache.get(entityId);
@@ -133,6 +215,11 @@ export class Registry {
     const missed = this.misses.get(h.entityId);
     if (missed !== undefined && this.now() - missed < MISS_TTL_MS) return null;
     const card = await this.card({ entity_id: h.entityId, name: h.name, summary: h.what, url: h.url, status: 'active' });
+    // Its card address is kept too, so a passport check on it works the same as on a search result.
+    if (card && !this.urls.has(h.entityId)) {
+      if (this.urls.size >= CACHE_MAX) this.urls.delete(this.urls.keys().next().value as string);
+      this.urls.set(h.entityId, h.url);
+    }
     if (!card) {
       if (this.misses.size >= CACHE_MAX) this.misses.delete(this.misses.keys().next().value as string);
       this.misses.set(h.entityId, this.now());

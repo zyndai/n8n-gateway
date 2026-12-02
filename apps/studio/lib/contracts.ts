@@ -308,9 +308,9 @@ export interface ExploreCard {
   name: string;
   summary: string;
   category: string;
-  /** Price per use, a decimal string. */
-  priceUsd: string;
-  /** The @handle of the person who made it in Studio. Null for an assistant from elsewhere on the network. */
+  /** Price per use, a decimal string. Null when it is only on the listing's own card (shown on its page). */
+  priceUsd: string | null;
+  /** The @handle of the person who made it, when the Gateway or the registry says. Null for an assistant from elsewhere on the network. */
   maker: string | null;
   /** Made in Studio. */
   studio: boolean;
@@ -320,10 +320,25 @@ export interface ExploreCard {
   hires: number | null;
   /** The trust score with its reasons, or null when Studio has nothing to base one on. */
   trust: import('./trust').TrustView | null;
+  /** An assistant (hired like a person), or a service (a data or tool endpoint). Absent means an assistant. */
+  kind?: ExploreKind;
+  /** It has been heard from lately. Absent means not known. */
+  online?: boolean;
+  /** Studio can set it up as the person's own assistant. False for services, offline listings and examples. */
+  usable?: boolean;
   /** A staged card (always shown with the Demo data badge, never usable). */
   demo?: boolean;
   /** What its passport reads, when Studio has already checked (staged cards only). */
   passport?: PassportState;
+}
+
+export type ExploreKind = 'agent' | 'service';
+
+/** One page of Explore: the cards of one kind, how many match in all, and how many match for each kind (the tab counts). */
+export interface ExploreResult {
+  cards: ExploreCard[];
+  total: number;
+  counts: Record<ExploreKind, number>;
 }
 
 export interface ExploreProfile extends ExploreCard {

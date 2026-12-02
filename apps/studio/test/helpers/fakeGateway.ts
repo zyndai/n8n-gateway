@@ -137,6 +137,7 @@ export class FakeGateway implements GatewayClient {
         this.attestationChecks.push(req);
         return this.attestationResult;
       },
+      directory: async () => [],
       entityRecords: async (ids) => {
         this.recordCalls.push([...ids]);
         if (this.recordsFail) throw new GatewayError('records down', 502, 'GATEWAY_UNAVAILABLE');

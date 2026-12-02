@@ -55,7 +55,10 @@ export function ExploreProfileContent({ entityId }: { entityId: string }) {
         [t.asksBefore, p.purpose.asksBefore],
       ] as [string, string | null][]).flatMap(([k, v]) => (v ? ([[k, v]] as [string, string][]) : []))
     : [];
-  const canUse = !p.demo && !p.mine && p.belowRule === null;
+  const canUse = !p.demo && !p.mine && p.usable !== false && p.belowRule === null;
+  const service = p.kind === 'service';
+  // Why it can't be used, in the order a person would hit them.
+  const whyNot = p.demo ? t.cannotUse : p.mine ? t.yoursNote : service ? t.serviceNote : p.online === false ? t.offlineNote : p.belowRule !== null ? copy.trust.belowRule(p.belowRule) : p.usable === false ? t.noCardNote : null;
 
   async function check() {
     setChecking(true);
@@ -95,7 +98,7 @@ export function ExploreProfileContent({ entityId }: { entityId: string }) {
           <Button disabled={!canUse} onClick={() => setUsing(true)}>
             {t.useIt}
           </Button>
-          {!canUse ? <p className="max-w-xs text-right text-small text-muted-foreground">{p.demo ? t.cannotUse : p.belowRule !== null ? copy.trust.belowRule(p.belowRule) : t.yoursNote}</p> : null}
+          {!canUse && whyNot ? <p className="max-w-xs text-right text-small text-muted-foreground">{whyNot}</p> : null}
         </div>
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -106,7 +109,7 @@ export function ExploreProfileContent({ entityId }: { entityId: string }) {
             result={result}
             explanation={passportWords}
             whose="other"
-            canVerify={!p.demo}
+            canVerify={!p.demo && !service}
             onVerify={() => void check()}
             {...(p.trust ? { trust: <TrustReasons trust={p.trust} /> } : {})}
           />

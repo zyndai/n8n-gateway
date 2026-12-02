@@ -3,7 +3,8 @@
 // The signed-in app's frame: the sidebar, the toolbar and the passports. They read the assistants and the review count
 // from the browser's data cache, so they change the moment an action changes the cache (a new assistant, an approved
 // draft) and stay current through the background refreshes, without the page being rebuilt on the server.
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
+import { ProductTour } from '@/components/product-tour';
 import { AppShell } from '@/components/ds';
 import { AppSidebar } from '@/components/app-sidebar';
 import { ToolbarEnd, ToolbarStart } from '@/components/app-toolbar';
@@ -35,6 +36,9 @@ export function AppFrame({ owner, preview, banner, children }: { owner: { name: 
       >
         {children}
       </AppShell>
+      <Suspense fallback={null}>
+        <ProductTour handle={owner.handle} />
+      </Suspense>
     </PassportProvider>
   );
 }

@@ -11,7 +11,13 @@ export interface UseItDeps {
   /** Trust of an assistant, for the person's rule ("only trust 70 or more"). */
   trust?: (entityId: string) => TrustView | null | Promise<TrustView | null>;
   agents: Pick<AgentService, 'createFromHelper'>;
-  registry: { lookup(entityId: string): HelperCard | undefined; search(query: string, limit?: number): Promise<HelperCard[]> };
+  registry: {
+    lookup(entityId: string): HelperCard | undefined;
+    search(query: string, limit?: number): Promise<HelperCard[]>;
+    /** Explore lists agents the search never returns: their card is found through their registry entry. */
+    entities?(): Promise<{ entityId: string; name: string; summary: string; entityUrl: string | null }[]>;
+    cardFromHit?(h: { entityId: string; name: string; what: string; url: string }): Promise<HelperCard | null>;
+  };
 }
 
 const KEY = /^[A-Za-z0-9_-]{8,100}$/;
@@ -43,6 +49,10 @@ async function run(deps: UseItDeps, userId: string, entityId: string, key: strin
     if (!card) {
       await registry.search('assistant', 12).catch(() => []);
       card = registry.lookup(entityId);
+    }
+    if (!card && registry.entities && registry.cardFromHit) {
+      const listed = (await registry.entities().catch(() => [])).find((e) => e.entityId === entityId);
+      if (listed?.entityUrl) card = (await registry.cardFromHit({ entityId, name: listed.name, what: listed.summary, url: listed.entityUrl }).catch(() => null)) ?? undefined;
     }
     if (!card) throw new AgentError('not-found', 'No such assistant');
     const made = await agents.createFromHelper(card);

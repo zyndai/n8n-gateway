@@ -146,13 +146,28 @@ async function networkRecords(session: StudioSession, entityIds: string[], now =
   return out;
 }
 
-/** What Explore reads: the registry, Studio's own record, the network's counts and the last passport checks of other agents. */
+const DIRECTORY_TTL_MS = 30_000;
+const directories = new Map<string, { at: number; agents: Promise<import('./gateway/client').DirectoryAgent[]> }>();
+
+/** The Gateway's directory as this person sees it (never their own agents), kept for 30 seconds so paging and tab switches do not each ask the Gateway. */
+function directoryFor(session: StudioSession, now = Date.now()): Promise<import('./gateway/client').DirectoryAgent[]> {
+  const hit = directories.get(session.did);
+  if (hit && now - hit.at < DIRECTORY_TTL_MS) return hit.agents;
+  const agents = gatewayAs(session).directory();
+  directories.set(session.did, { at: now, agents });
+  // A failed read is not kept: the next one asks again.
+  agents.catch(() => directories.delete(session.did));
+  if (directories.size > 500) for (const k of [...directories.keys()].slice(0, 100)) directories.delete(k);
+  return agents;
+}
+
+/** What Explore reads: the Gateway's directory, the registry's full list, Studio's own record, the network's counts and the last passport checks of other agents. */
 export function exploreDeps(session?: StudioSession): import('./explore').ExploreDeps {
   const s = services();
   return {
     registry: s.registry,
     store: getStore(),
     checkedPassport: (entityId) => s.entities.cached(entityId),
-    ...(session ? { networkRecords: (ids: string[]) => networkRecords(session, ids) } : {}),
+    ...(session ? { networkRecords: (ids: string[]) => networkRecords(session, ids), directory: () => directoryFor(session), viewerDeveloperId: session.did } : {}),
   };
 }

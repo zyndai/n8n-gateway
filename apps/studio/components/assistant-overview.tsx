@@ -68,6 +68,8 @@ export function AssistantOverview({ agent, purpose, balance, handle, mode }: { a
             <p className="mt-2 text-small text-muted-foreground">{p.reliability.note}</p>
           </div>
         </SectionCard>
+      </div>
+      <div className="min-w-0 xl:col-span-2">
         <SharePreview agent={agent} purpose={purpose} handle={handle} mode={mode} />
       </div>
     </div>
