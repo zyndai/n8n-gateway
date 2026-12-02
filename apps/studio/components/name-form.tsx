@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { passportView } from '@/lib/passport';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { AccountProfile, OnboardingResponse } from '@/lib/contracts';
+import type { AccountProfile, Experience, OnboardingResponse } from '@/lib/contracts';
 import { apiMessage, copy } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 
@@ -18,7 +18,7 @@ type Phase = 'form' | 'working' | 'done';
  * saved by the server, so a reload or a second click picks up where it stopped. A claim that was interrupted
  * (`claiming`) or whose workspace is missing (`claimed`) resumes by itself.
  */
-export function NameForm({ initialName, handle: claimedHandle, stage, picture = null, preview }: { initialName: string; handle: string | null; stage: AccountProfile['stage']; picture?: string | null; preview: boolean }) {
+export function NameForm({ initialName, handle: claimedHandle, stage, picture = null, preview, experience = 'guided' }: { initialName: string; handle: string | null; stage: AccountProfile['stage']; picture?: string | null; preview: boolean; experience?: Experience }) {
   const c = copy.name;
   const [name, setName] = useState(initialName);
   const [phase, setPhase] = useState<Phase>('form');
@@ -84,7 +84,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, picture = 
   }, []);
 
   if (phase === 'done' && handle) {
-    return <Issued name={name.trim() || handle} handle={handle} zyndId={zyndId ?? handle} issuedAt={issuedAt ?? new Date().toISOString()} picture={picture} />;
+    return <Issued name={name.trim() || handle} handle={handle} zyndId={zyndId ?? handle} issuedAt={issuedAt ?? new Date().toISOString()} picture={picture} experience={experience} />;
   }
 
   if (phase === 'working') {
@@ -143,7 +143,7 @@ export function NameForm({ initialName, handle: claimedHandle, stage, picture = 
 }
 
 /** The passport assembles field by field and gets its stamp. It says "Issued", not "Verified": nothing has been checked yet. */
-function Issued({ name, handle, zyndId, issuedAt, picture }: { name: string; handle: string; zyndId: string; issuedAt: string; picture: string | null }) {
+function Issued({ name, handle, zyndId, issuedAt, picture, experience }: { name: string; handle: string; zyndId: string; issuedAt: string; picture: string | null; experience: Experience }) {
   const c = copy.name;
   // Four rows (name, kind, username, issued), the network ID, then the stamp.
   const revealed = useReveal(6);
@@ -162,10 +162,10 @@ function Issued({ name, handle, zyndId, issuedAt, picture }: { name: string; han
         size="lg"
         onClick={() => {
           // A full load: the app starts fresh, with the new account's data.
-          window.location.replace('/home');
+          window.location.replace(experience === 'developer' ? '/developer' : '/home');
         }}
       >
-        {c.open}
+        {experience === 'developer' ? c.openDeveloper : c.open}
       </Button>
     </div>
   );

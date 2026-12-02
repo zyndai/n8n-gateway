@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicOrigin, safeNext } from '@/lib/redirect';
+import { publicOrigin, safeNext, safeNextIn } from '@/lib/redirect';
 
 describe('safeNext', () => {
   it('keeps same-site paths', () => {
@@ -24,5 +24,22 @@ describe('publicOrigin', () => {
   it('falls back to the request origin and ignores a malformed host', () => {
     expect(publicOrigin(req({}), {})).toBe('http://localhost:3100');
     expect(publicOrigin(req({ 'x-forwarded-host': 'evil.example/path?x', 'x-forwarded-proto': 'https' }), {})).toBe('http://localhost:3100');
+  });
+});
+
+describe('safeNextIn', () => {
+  it('keeps a page of the right area and sends anyone else to their own front page', () => {
+    expect(safeNextIn('guided', '/agents/abc', '/home')).toBe('/agents/abc');
+    expect(safeNextIn('developer', '/developer/keys?x=1', '/developer')).toBe('/developer/keys?x=1');
+    expect(safeNextIn('developer', '/developer', '/developer')).toBe('/developer');
+    // A developer asked for a guided page (or the other way round): no bouncing between the two areas.
+    expect(safeNextIn('developer', '/home', '/developer')).toBe('/developer');
+    expect(safeNextIn('developer', '/agents/abc', '/developer')).toBe('/developer');
+    expect(safeNextIn('guided', '/developer/keys', '/home')).toBe('/home');
+    expect(safeNextIn('guided', '/developers-guide', '/home')).toBe('/developers-guide');
+  });
+
+  it('is still safe against other sites', () => {
+    for (const bad of ['//evil.test', 'https://evil.test', '/\\evil', null, undefined, '']) expect(safeNextIn('developer', bad, '/developer')).toBe('/developer');
   });
 });

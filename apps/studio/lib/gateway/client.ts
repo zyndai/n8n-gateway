@@ -33,6 +33,10 @@ export interface ApiKeyView {
   spendCapUsd: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
+  /** Spent so far against the cap, USD. */
+  spentUsd?: string;
+  lastUsedAt?: string | null;
+  createdAt?: string;
 }
 
 export interface CreatedApiKey extends ApiKeyView {
@@ -101,6 +105,23 @@ export interface ListingTotals {
   revenueUsd: string;
 }
 
+/** One UTC day of one listing's inbound calls. */
+export interface DailyStat {
+  day: string;
+  listingId: string | null;
+  calls: number;
+  completed: number;
+  failed: number;
+  revenueUsd: string;
+}
+
+/** How often each of the developer's API keys was used over a number of days. */
+export interface KeyUsageReport {
+  days: number;
+  since: string;
+  keys: { keyId: string; requests: number; errors: number; rateLimited: number; series: { day: string; requests: number; errors: number; rateLimited: number }[] }[];
+}
+
 export interface GatewayConfig {
   baseUrl: string;
   sessionSecret: string;
@@ -165,6 +186,10 @@ export interface DeveloperApi {
   listTasks(query: { listingId?: string; direction?: 'INBOUND' | 'OUTBOUND'; limit?: number }): Promise<TaskView[]>;
   /** Per-listing totals over the last `days` days (inbound calls only). */
   analytics(query: { days?: number; listingId?: string }): Promise<ListingTotals[]>;
+  /** The same over the last `days` days, with the per-day rows (UTC days, inbound calls only). */
+  analyticsSeries(query: { days?: number; listingId?: string }): Promise<{ series: DailyStat[]; totals: ListingTotals[] }>;
+  /** Requests per API key over the last `days` days. The Gateway answers 503 when it does not count them. */
+  apiKeyUsage(days: number): Promise<KeyUsageReport>;
   listApiKeys(): Promise<ApiKeyView[]>;
   createApiKey(body: { name: string; permissions?: string[]; spendCapUsd?: string }): Promise<CreatedApiKey>;
   rotateApiKey(id: string, body: { graceHours: number }): Promise<CreatedApiKey>;
@@ -274,6 +299,13 @@ export function createGatewayClient(cfg: GatewayConfig, fetchImpl: typeof fetch 
           if (q.listingId) qs.set('listingId', q.listingId);
           return (await call<{ totals: ListingTotals[] }>('GET', `/analytics?${qs}`)).totals;
         },
+        analyticsSeries: async (q) => {
+          const qs = new URLSearchParams({ days: String(q.days ?? 30) });
+          if (q.listingId) qs.set('listingId', q.listingId);
+          const out = await call<{ series?: DailyStat[]; totals?: ListingTotals[] }>('GET', `/analytics?${qs}`);
+          return { series: out.series ?? [], totals: out.totals ?? [] };
+        },
+        apiKeyUsage: (days) => call('GET', `/api-keys/usage?days=${encodeURIComponent(String(days))}`),
         listApiKeys: async () => (await call<{ keys: ApiKeyView[] }>('GET', '/api-keys')).keys,
         createApiKey: (body) => call('POST', '/api-keys', body),
         rotateApiKey: (id, body) => call('POST', `/api-keys/${encodeURIComponent(id)}/rotate`, body),

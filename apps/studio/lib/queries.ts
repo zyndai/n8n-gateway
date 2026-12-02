@@ -1,4 +1,4 @@
-// The browser's data cache (docs/STUDIO_UX_PLAN.md, step 3a): every read the pages show goes through these hooks, so a
+// The browser's data cache: every read the pages show goes through these hooks, so a
 // page already seen opens at once and is refreshed quietly in the background. They use the API routes that already
 // exist, and the layout fills the cache on a full page load (see components/query-provider.tsx).
 //

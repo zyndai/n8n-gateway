@@ -2,6 +2,17 @@
 
 Status: **plan, 2 Dec 2026. Nothing built.** Depends on [AGENT_BUILD_SPECS.md](AGENT_BUILD_SPECS.md) (B13) and [AGENT_STORY.md](AGENT_STORY.md).
 
+## Built so far (2 Dec 2026): Suggestions on Create assistant
+
+The recipe idea is built as **Suggestions** on the Create assistant screen, ahead of the tour (uncommitted):
+
+- `apps/studio/lib/recipes.ts` holds five ready-made assistants that hire the specialists: **Supplier Shield** (the story's build prompt; Email Sender Check, Counterparty Check, Wallet Risk Screener; $0.25), Payment Email Guard, Crypto Payout Check, Supplier Onboarding Check and Partner Screening. Each has a fixed prompt, frozen instructions, its helpers by name, a price and a sample request.
+- Picking a suggestion copies its prompt into the composer. Sending it **unchanged** runs `lib/builder/recipe.ts` instead of the builder AI: it finds each helper, writes the frozen spec through `relay.saveAgent` (the person's own listing, credentials and wallet; policy checked before and after), saves name, summary, price and purpose, and emits the usual build events. No OpenAI call, no credit spent. An edited prompt is an ordinary build. `/agents/new?recipe=<id>` preselects one (for the tour).
+- **T-1:** spec, as recommended. **T-2:** fixed helpers. Each is found by exact name, or by pinned network ID (`STUDIO_RECIPE_HELPERS`). A helper that is not on the network yet is left out, and the assistant gets the Find/Hire steps plus a line telling it to hire that exact name at run time. **T-3:** no test run and no replay: the "Checking" step is Studio's policy check, and the screen says "Checking", not "Testing". **T-4:** nothing is published.
+- Tests: `apps/studio/test/recipe.test.ts`.
+
+Still open: the tour chapter itself, a live run on a real account once the specialists are listed, and pinning their network IDs.
+
 ## The idea in one paragraph
 
 The first-run tour (chapter 1, built, `components/product-tour.tsx`) shows a new guided user around. Chapter 2 walks them through building an assistant. The tour types the Supplier Shield build prompt from the story into the builder for them. When they press Send, Studio does **not** ask the LLM to design the agent. Instead it deploys a **recipe**: the Supplier Shield we built once, tested and froze. Studio writes it into the user's own n8n workflow with their own ids, and plays the usual build screens (finding helpers, building, testing, Ready). Everyone gets the same working agent in seconds, with no builder OpenAI cost and no risk of a bad build. Any message after that is an ordinary builder edit on top of the recipe.

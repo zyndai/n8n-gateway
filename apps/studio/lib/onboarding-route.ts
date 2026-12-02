@@ -6,6 +6,6 @@ import type { AccountProfile } from './contracts';
  */
 export function routeFor(p: AccountProfile): string {
   if (!p.experience) return '/welcome';
-  if (p.experience === 'developer') return '/developer';
+  if (p.experience === 'developer') return p.stage === 'done' ? '/developer' : '/welcome/name';
   return p.stage === 'done' ? '/auth/setup?next=%2Fhome' : '/welcome/name';
 }

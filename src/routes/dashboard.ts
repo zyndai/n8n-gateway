@@ -3,6 +3,7 @@ import type { Config } from '../config.js';
 import { ApiError } from '../errors.js';
 import { createSessionAuth } from '../middleware/sessionAuth.js';
 import type { ApiKeyService } from '../services/ApiKeyService.js';
+import type { ApiKeyUsage } from '../services/ApiKeyUsage.js';
 import type { NewListing } from '../services/ListingStore.js';
 import type { ListingService, ListingUpdate } from '../services/ListingService.js';
 import { summarizeAnalytics } from '../services/analytics.js';
@@ -30,6 +31,8 @@ export interface DashboardDeps {
   trackRecord?: () => TrackRecordSource;
   /** Signs a person's approval with their own key (C21). Absent: the routes answer 503. */
   approvals?: () => Pick<ApprovalSigner, 'sign' | 'check'>;
+  /** Requests per API key per day. Absent: the usage route answers 503. */
+  apiKeyUsage?: () => Pick<ApiKeyUsage, 'report'>;
   /** Track-record reads per developer; defaults to 60 a minute. */
   recordLimiter?: RateLimiter;
   /** Approvals signed per developer; defaults to 20 a minute. */
@@ -276,6 +279,12 @@ export function createDashboardRouter(deps: DashboardDeps): Router {
   router.post('/api-keys/:id/rotate', async (req, res) => {
     const out = await deps.apiKeys().rotate(developerOf(req), req.params.id as string, req.body);
     res.status(201).json({ ...out.created, previous: out.previous });
+  });
+
+  // G4.3: how often each of the developer's keys was used. ?days (1-90, default 30). Only their own keys are ever counted.
+  router.get('/api-keys/usage', async (req, res) => {
+    if (!deps.apiKeyUsage) throw new ApiError('GATEWAY_UNAVAILABLE', 'API key usage is not available on this Gateway');
+    res.json(await deps.apiKeyUsage().report(developerOf(req), queryInt(req.query.days, 'days', 30, 1, 90)));
   });
 
   router.delete('/api-keys/:id', async (req, res) => {

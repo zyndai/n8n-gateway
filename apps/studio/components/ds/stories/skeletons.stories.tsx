@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect } from 'storybook/test';
 import { ActivitySkeleton, AssistantSkeleton, BuilderSkeleton, ChatSkeleton, HomeSkeleton, ReviewSkeleton, SettingsSkeleton } from '../skeletons';
 
-// One loader per page (docs/STUDIO_UX_PLAN.md, step 3b). Each is rendered at 375, 768 and 1440 px wide, and the test fails
+// One loader per page. Each is rendered at 375, 768 and 1440 px wide, and the test fails
 // if the page scrolls sideways.
 const meta = { title: 'Loading/Skeletons', parameters: { layout: 'fullscreen' } } satisfies Meta;
 export default meta;

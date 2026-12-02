@@ -160,6 +160,11 @@ services:
       TREASURY_PRIVATE_KEY: ${TREASURY_PRIVATE_KEY:-}
       STARTER_CREDIT_USD: ${STARTER_CREDIT_USD:-1}
       STARTER_CREDIT_MAX_AGENTS: ${STARTER_CREDIT_MAX_AGENTS:-3}
+      # Developer portal: an n8n account for each developer. Off unless DEVELOPER_N8N=1 and STUDIO_SECRETS_KEY (64 hex characters) is set.
+      DEVELOPER_N8N: ${DEVELOPER_N8N:-}
+      STUDIO_SECRETS_KEY: ${STUDIO_SECRETS_KEY:-}
+      DEV_N8N_URL: ${DEV_N8N_URL:-}
+      DEV_GATEWAY_URL: ${DEV_GATEWAY_URL:-}
     volumes:
       - studio-data:/data
     depends_on:

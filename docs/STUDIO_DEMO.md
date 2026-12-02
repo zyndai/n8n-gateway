@@ -2,7 +2,7 @@
 
 The non-technical demo, start to finish, from two accounts: **Priya** publishes **Supplier Shield**, an assistant that hires other assistants and compares what they say. **Sam** finds it in Explore, trusts it, pays for it, and approves its answer. About 9 minutes on stage.
 
-The build list behind it is in [studio-demo/](studio-demo/README.md). This page is the script and the rehearsal log. **Nothing here has been rehearsed on the live server yet**: the two paid rehearsals (R1 and R2) wait for the owner's go-ahead (decision D7). Every time below is a *target* until it is marked *measured*.
+This page is the script and the rehearsal log. **Nothing here has been rehearsed on the live server yet**: the two paid rehearsals (R1 and R2) wait for the owner's go-ahead to spend test money. Every time below is a *target* until it is marked *measured*.
 
 | Who | Role |
 | --- | --- |

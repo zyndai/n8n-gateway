@@ -1,6 +1,6 @@
 'use client';
 
-// The browser's data cache for the signed-in app (docs/STUDIO_UX_PLAN.md, step 3a). The layout reads the assistants, the
+// The browser's data cache for the signed-in app. The layout reads the assistants, the
 // inbox and the last passport checks once on a full page load and hands them over here, so the cache is filled before
 // the first paint; after that every page reads from it and it refreshes itself in the background. A copy of the lists
 // is kept in sessionStorage for this tab and account (never balances or credit), so a reload opens at once too.

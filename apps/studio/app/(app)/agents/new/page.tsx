@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: copy.create.title };
 export const dynamic = 'force-dynamic';
 
 /** It only checks that you are signed in; whether `?agent=` is yours is checked against the browser's list of your assistants. */
-export default async function NewAgentPage({ searchParams }: { searchParams: Promise<{ idea?: string; agent?: string }> }) {
+export default async function NewAgentPage({ searchParams }: { searchParams: Promise<{ idea?: string; agent?: string; recipe?: string }> }) {
   await requireGuidedSession('/agents/new');
-  const { idea, agent } = await searchParams;
-  return <NewAgentContent mode={appMode()} agent={agent} idea={idea} />;
+  const { idea, agent, recipe } = await searchParams;
+  return <NewAgentContent mode={appMode()} agent={agent} idea={idea} recipe={recipe} />;
 }

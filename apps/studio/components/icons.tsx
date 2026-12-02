@@ -4,6 +4,17 @@ import * as React from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
   Activity01Icon,
+  ArrowDataTransferHorizontalIcon,
+  Book02Icon,
+  CommandLineIcon,
+  Key01Icon,
+  LockPasswordIcon,
+  MoreVerticalIcon,
+  ServerStack01Icon,
+  ViewIcon,
+  ViewOffIcon,
+  WebhookIcon,
+  DashboardSquare01Icon,
   Add01Icon,
   Alert02Icon,
   ArrowDown01Icon,
@@ -171,3 +182,16 @@ export const CircleAlert = AlertCircle;
 
 /** The spinner. Pass `animate-spin` in className. */
 export const Loader2 = make(Loading03Icon, 'Loader2');
+
+// Developer portal
+export const KeyRound = make(Key01Icon, 'KeyRound');
+export const Eye = make(ViewIcon, 'Eye');
+export const EyeOff = make(ViewOffIcon, 'EyeOff');
+export const Terminal = make(CommandLineIcon, 'Terminal');
+export const BookOpen = make(Book02Icon, 'BookOpen');
+export const Lock = make(LockPasswordIcon, 'Lock');
+export const MoreVertical = make(MoreVerticalIcon, 'MoreVertical');
+export const Calls = make(ArrowDataTransferHorizontalIcon, 'Calls');
+export const Server = make(ServerStack01Icon, 'Server');
+export const Hook = make(WebhookIcon, 'Hook');
+export const LayoutDashboard = make(DashboardSquare01Icon, 'LayoutDashboard');

@@ -3,6 +3,8 @@ import { Router, type Request } from 'express';
 import { ApiError } from '../errors.js';
 import { apiKeyOf, createApiKeyAuth, requirePermission } from '../middleware/apiKeyAuth.js';
 import { createRateLimit } from '../middleware/rateLimit.js';
+import { createUsageCount } from '../middleware/usageCount.js';
+import type { ApiKeyUsage } from '../services/ApiKeyUsage.js';
 import type {
   BindWebhookRequest,
   CompleteJobResponse,
@@ -31,6 +33,8 @@ export interface N8nDeps {
   a2a: () => A2AHandler;
   /** M5.2: per-key limiter; omitted = unlimited. */
   rateLimiter?: () => RateLimiter | undefined;
+  /** Requests per key per day, for the developer portal. Absent: nothing is counted. */
+  usage?: () => ApiKeyUsage | undefined;
 }
 
 const developerOf = (req: Request): string => apiKeyOf(req).developerId;
@@ -73,6 +77,7 @@ const webhook = (l: ListingView): WebhookView => ({ id: l.id, listingId: l.id, u
 export function createN8nRouter(deps: N8nDeps): Router {
   const router = Router();
   router.use(createApiKeyAuth(() => deps.apiKeys()));
+  router.use(createUsageCount(() => deps.usage?.()));
   router.use(createRateLimit(() => deps.rateLimiter?.()));
 
   // M2.3: search proxied to AgentDNS.

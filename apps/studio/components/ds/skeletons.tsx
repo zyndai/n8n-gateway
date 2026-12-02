@@ -1,4 +1,4 @@
-// Loading placeholders (docs/STUDIO_UX_PLAN.md, step 3b): one skeleton per page, all built from `Bone` and `PageFrame`, so a
+// Loading placeholders: one skeleton per page, all built from `Bone` and `PageFrame`, so a
 // loader has the same padding and width as the page it stands in for and never scrolls sideways. Sizes are percentages
 // capped with `max-w-full`; blocks use the card radius and the --track grey (see `.skeleton` in app/globals.css),
 // with a soft shimmer that stops when reduced motion is turned on.

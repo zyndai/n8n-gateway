@@ -9,6 +9,7 @@ import { AgentWalletStore } from './AgentWalletStore.js';
 import { AgentCaller } from './AgentCaller.js';
 import { AgentDnsClient } from './AgentDnsClient.js';
 import { ApiKeyService } from './ApiKeyService.js';
+import { ApiKeyUsage, ApiKeyUsageStore } from './ApiKeyUsage.js';
 import { ApiKeyStore } from './ApiKeyStore.js';
 import { UsdBalanceReader, defaultRpcUrl } from './BalanceReader.js';
 import { Cluster, parsePeers } from './Cluster.js';
@@ -42,6 +43,8 @@ export interface Services {
   agentDns: AgentDnsClient;
   apiKeys: ApiKeyStore;
   apiKeySvc: ApiKeyService;
+  /** Requests per key per day: counted in memory, written every 30 s (started in index.ts). */
+  apiKeyUsage: ApiKeyUsage;
   wallet: WalletService;
   tasks: TaskStore;
   nonces: NonceStore;
@@ -159,10 +162,11 @@ export function getServices(): Services {
   const caller = new AgentCaller({ agentDns, identity, store, payments, tasks, apiKeys, defaultMaxPaymentUsd: config.x402.defaultMaxPaymentUsd, verifier: identityProof, studioHirePolicy, log: payLog });
   const airnode = new AirnodeClient({ config: config.airnode, identity, store, payments, apiKeys, log: payLog });
   const apiKeySvc = new ApiKeyService({ store: apiKeys, developerExists: (id) => store.developerExists(id) });
+  const apiKeyUsage = new ApiKeyUsage(new ApiKeyUsageStore(db), { log: console });
   const provisioner = config.agentDnsWebhookSecret
     ? new ProvisionService({ directory: developers, registry: agentDns, adminSecret: config.agentDnsWebhookSecret, masterKey, log: console })
     : undefined;
-  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner, identityProof, trackRecord: new TrackRecordStore(db), approvals };
+  services = { config, store, identity, heartbeats, cluster, coordinator, listings, agentDns, apiKeys, apiKeySvc, apiKeyUsage, wallet, tasks, nonces, payments, recovery, a2a, caller, cards, airnode, provisioner, identityProof, trackRecord: new TrackRecordStore(db), approvals };
   return services;
 }
 

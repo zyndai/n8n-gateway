@@ -1,4 +1,4 @@
-// What the browser's data cache keeps across a reload (docs/STUDIO_UX_PLAN.md, step 3a). It lives in sessionStorage: this
+// What the browser's data cache keeps across a reload. It lives in sessionStorage: this
 // tab only, gone when the tab closes, and tied to the account. Balances and credit are never saved: they show a
 // placeholder until the first read of the new page arrives. Signing out clears it.
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';

@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {
+  date,
   foreignKey,
   index,
   integer,
@@ -11,6 +12,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -218,4 +220,22 @@ export const n8nAgentWallet = pgTable(
     uniqueIndex('n8n_agent_wallet_address_key').on(t.address),
     index('n8n_agent_wallet_developerId_idx').on(t.developerId),
   ],
+);
+
+// Requests per API key per UTC day (the developer portal's Usage page). One row per key and day, counted in memory and
+// written in batches (ApiKeyUsage), never one write per request. Deleting a key deletes its counts.
+export const n8nApiKeyUsage = pgTable(
+  'n8n_api_key_usage',
+  {
+    keyId: text('keyId')
+      .notNull()
+      .references(() => n8nApiKey.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    requests: integer('requests').notNull().default(0),
+    /** Answers with a 4xx or 5xx other than 429. */
+    errors: integer('errors').notNull().default(0),
+    /** Answers with 429 RATE_LIMITED. */
+    rateLimited: integer('rateLimited').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.keyId, t.day] })],
 );

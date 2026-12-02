@@ -37,12 +37,12 @@ n8n cannot sign x402, so the Gateway makes AirnodeHub calls for a workflow. Node
 
 `POST /airnode/call` body `{ listingUrl, operation, parameters?, maxPaymentUsd?, payFromListingId? }`:
 
-- `listingUrl` must be an allow-listed listing root (`AIRNODE_HOST_PATTERN`, default `^airnode-[a-z0-9-]+\.fly\.dev$`, https, no path). Anything else is `400`.
-- A priced operation answers 402. The Gateway pays only `AIRNODE_ASSET` on `AIRNODE_NETWORK` (aUSD on Base Sepolia), only up to `maxPaymentUsd` (default `AIRNODE_DEFAULT_MAX_PAYMENT_USD`, 0.05), reserved on the API key's spend cap like an agent call. It pays from the developer wallet, or from the wallet of `payFromListingId` (one of the key's listings), so an agent can spend what it earns.
+- `listingUrl` must be an allow-listed listing: a host root matching `AIRNODE_HOST_PATTERN` (default `^airnode-[a-z0-9-]+\.fly\.dev$`, no path), or one slug on a host in `AIRNODE_PATH_HOSTS` (default `airnodes.api3.org`, e.g. `https://airnodes.api3.org/gleif/`). Always https. Anything else is `400`. **Since Dec 2026 AirnodeHub serves every listing at `https://airnodes.api3.org/<slug>/`; the `fly.dev` hosts no longer exist.**
+- A priced operation answers 402. The Gateway pays only `AIRNODE_ASSET` on `AIRNODE_NETWORK` (default aUSD on Base Sepolia). **Since Dec 2026 AirnodeHub asks for USDC on Base mainnet (`eip155:8453`, `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), so with the defaults every priced call fails with `402 PAYMENT_FAILED`; set both variables to match, and fund the paying wallets in that token.** It pays only up to `maxPaymentUsd` (default `AIRNODE_DEFAULT_MAX_PAYMENT_USD`, 0.05), reserved on the API key's spend cap like an agent call. It pays from the developer wallet, or from the wallet of `payFromListingId` (one of the key's listings), so an agent can spend what it earns.
 - The answer is checked: the request hash must match `operation` + `parameters`, and the EIP-191 signer of `keccak256(requestHash ‖ uint256 timestamp ‖ utf8(data))` must equal the `x-airnode.address` the listing publishes (read from `GET listingUrl`, cached 10 min), never the envelope's own `airnode` field.
 
 ```json
-{ "listingUrl": "https://airnode-gleif.fly.dev/", "operation": "getLegalEntity", "parameters": { "lei": "…" },
+{ "listingUrl": "https://airnodes.api3.org/gleif/", "operation": "getLegalEntity", "parameters": { "lei": "…" },
   "data": { "…": "parsed upstream body" },
   "attestation": { "airnode": "0x…", "requestHash": "0x…", "timestamp": "1794388576", "data": "<exact signed string>", "signature": "0x…" },
   "verification": { "verified": true, "signer": "0x…", "expectedSigner": "0x…", "requestHashMatches": true },

@@ -1,11 +1,15 @@
+import { validSecretsKey } from './secrets';
+
 type Env = Record<string, string | undefined>;
 
 // Server-side settings. Read lazily (never at import), so `next build` needs none of them, and a missing
 // one names itself without ever printing a value.
 
 /** Preview mode: every page shows sample data and nobody signs in. For the look sign-off and local work only. */
+const flagOn = (v: string | undefined): boolean => ['1', 'true', 'yes', 'on'].includes((v ?? '').toLowerCase());
+
 export function isPreview(env: Env = process.env): boolean {
-  return ['1', 'true', 'yes', 'on'].includes((env.STUDIO_PREVIEW ?? '').toLowerCase());
+  return flagOn(env.STUDIO_PREVIEW);
 }
 
 /**
@@ -19,6 +23,7 @@ export function startupWarnings(env: Env = process.env): string[] {
     if (env.NODE_ENV === 'production') out.push('STUDIO_PREVIEW is on: every page shows sample data and nobody signs in. Turn it off before real people use Studio.');
     if (builderConfigured(env)) out.push('STUDIO_PREVIEW is on although the real settings are present, so this server shows sample data instead of the real thing. Is it meant to be live? Unset STUDIO_PREVIEW.');
   }
+  if (flagOn(env.DEVELOPER_N8N) && !validSecretsKey(env.STUDIO_SECRETS_KEY)) out.push('DEVELOPER_N8N is on but STUDIO_SECRETS_KEY is not a 64 character hex key: developers get no n8n account until it is set.');
   return out;
 }
 
@@ -198,5 +203,27 @@ export function sessionEnv(env: Env = process.env): { supabaseUrl: string; supab
     supabaseUrl: trimSlash(env.NEXT_PUBLIC_SUPABASE_URL as string),
     supabaseAnonKey: (env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string).trim(),
     sessionJwtSecret: env.SESSION_JWT_SECRET as string,
+  };
+}
+
+export interface DeveloperEnv {
+  /** True when developers get an n8n account: `DEVELOPER_N8N` is on and `STUDIO_SECRETS_KEY` is a usable key. */
+  n8nEnabled: boolean;
+  /** The key that seals each developer's n8n password. Empty when unset. */
+  secretsKey: string;
+  /** Where developers open n8n (the public address), no trailing slash. Studio itself reaches n8n at `N8N_API_URL`. */
+  n8nUrl: string;
+  /** The Gateway's public address, for the docs and for each agent's call address. `DEV_GATEWAY_URL`, else `GATEWAY_URL`. */
+  gatewayUrl: string;
+}
+
+/** The developer portal's settings (docs/DEVELOPER_PORTAL_PLAN.md). Never throws: with nothing set the portal still works, without n8n accounts. */
+export function developerEnv(env: Env = process.env): DeveloperEnv {
+  const secretsKey = env.STUDIO_SECRETS_KEY?.trim() ?? '';
+  return {
+    n8nEnabled: flagOn(env.DEVELOPER_N8N) && validSecretsKey(secretsKey),
+    secretsKey,
+    n8nUrl: trimSlash(env.DEV_N8N_URL?.trim() || 'https://n8n-gateway.zynd.ai'),
+    gatewayUrl: trimSlash(env.DEV_GATEWAY_URL?.trim() || env.GATEWAY_URL?.trim() || 'https://gateway.zynd.ai'),
   };
 }

@@ -1,0 +1,77 @@
+{
+  "name": "Zynd: find and call another agent",
+  "nodes": [
+    {
+      "id": "b1",
+      "name": "Run it",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b2",
+      "name": "Find agents",
+      "type": "CUSTOM.zynd",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "searchAgents",
+        "query": "flight status",
+        "limit": 3
+      }
+    },
+    {
+      "id": "b3",
+      "name": "Call the first one",
+      "type": "CUSTOM.zynd",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "executeOnce": true,
+      "parameters": {
+        "operation": "callAgent",
+        "agentId": "={{ $json.entity_id }}",
+        "inputType": "text",
+        "inputText": "BA117 today",
+        "maxPaymentUsd": "0.10"
+      }
+    }
+  ],
+  "connections": {
+    "Run it": {
+      "main": [
+        [
+          {
+            "node": "Find agents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find agents": {
+      "main": [
+        [
+          {
+            "node": "Call the first one",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

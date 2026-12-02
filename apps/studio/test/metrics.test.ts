@@ -31,7 +31,7 @@ describe('computeFunnel', () => {
     guidedPerson(s, 'b', t0);
     guidedPerson(s, 'c', t0);
     s.accounts.ensure('d');
-    s.accounts.chooseDeveloper('d');
+    s.accounts.chooseDeveloper('d', null);
     s.accounts.ensure('e');
     s.accounts.chooseGuided('e', null); // chose Guided, never named
 
@@ -64,7 +64,7 @@ describe('computeFunnel', () => {
   it('Developer accounts and an empty store are not guided activations', () => {
     const s = make();
     s.accounts.ensure('d');
-    s.accounts.chooseDeveloper('d');
+    s.accounts.chooseDeveloper('d', null);
     s.activity.add('d', 'run_completed');
     s.activity.add('d', 'first_run');
     expect(computeFunnel(s.db)).toMatchObject({ guided: 0, claimed: 0, ranOnce: 0, firstRunWithinDay: 0 });

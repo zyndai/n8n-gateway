@@ -2,6 +2,7 @@
 import { Accounts } from './accounts';
 import { ActivityLog } from './activity';
 import { Assistants } from './assistants';
+import { DeveloperN8n } from './developerN8n';
 import { openDb, type Db } from './db';
 import { IdentityChecks } from './identity';
 import { Inbox } from './inbox';
@@ -13,6 +14,8 @@ import { TrustLedger } from './trustLedger';
 export interface Store {
   db: Db;
   accounts: Accounts;
+  /** A developer's n8n account (docs/DEVELOPER_PORTAL_PLAN.md). */
+  developerN8n: DeveloperN8n;
   identity: IdentityChecks;
   assistants: Assistants;
   inbox: Inbox;
@@ -38,6 +41,7 @@ export function createStore(file: string, opts: StoreOptions = {}): Store {
   return {
     db,
     accounts: new Accounts(db, now),
+    developerN8n: new DeveloperN8n(db, now),
     identity: new IdentityChecks(db),
     assistants: new Assistants(db, now),
     inbox: new Inbox(db, now),
@@ -52,3 +56,4 @@ export function createStore(file: string, opts: StoreOptions = {}): Store {
 
 export type { AccountRow } from './accounts';
 export { toProfile } from './accounts';
+export type { DeveloperN8nRow, DeveloperN8nState, DeveloperN8nStep } from './developerN8n';

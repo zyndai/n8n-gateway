@@ -1,6 +1,6 @@
 'use client';
 
-// An assistant's page, read from the browser's data cache (docs/STUDIO_UX_PLAN.md, step 3a): the name, status and tabs show
+// An assistant's page, read from the browser's data cache: the name, status and tabs show
 // at once from the saved list; the balance (from the chain) and the activity fill in when they arrive.
 import { notFound } from 'next/navigation';
 import { AgentTabs, type AssistantTab } from '@/components/agent-tabs';

@@ -88,10 +88,19 @@ describe('accounts', () => {
     expect(toProfile(store.accounts.get('u1'))).toEqual({ experience: 'guided', stage: 'done', displayName: 'Maya Rao', handle: 'maya-rao-x7k2', returning: false });
   });
 
-  it('Developer ends at "done" with no identity', () => {
+  it('Developer goes to the name step like Guided, and a legacy developer account can be reopened there', () => {
     fresh();
     store.accounts.ensure('u2');
-    expect(store.accounts.chooseDeveloper('u2')).toMatchObject({ experience: 'developer', stage: 'done', developerId: null, handle: null });
+    expect(store.accounts.chooseDeveloper('u2', 'Dev Two')).toMatchObject({ experience: 'developer', stage: 'name', displayName: 'Dev Two', developerId: null, handle: null });
+    store.accounts.claimed('u2', { developerId: 'zns:dev:u2', handle: 'dev-two' });
+    store.accounts.done('u2');
+    expect(store.accounts.reopenName('u2')).toMatchObject({ experience: 'developer', stage: 'name' });
+  });
+
+  it('adopts an existing identity for a developer too', () => {
+    fresh();
+    store.accounts.ensure('u4');
+    expect(store.accounts.adoptExisting('u4', { displayName: 'Dash', developerId: 'zns:dev:d', handle: 'dash' }, 'developer')).toMatchObject({ experience: 'developer', stage: 'claimed', handle: 'dash' });
   });
 
   it('adopts an existing identity as "returning" and keeps its handle', () => {
@@ -106,7 +115,7 @@ describe('accounts', () => {
     store.accounts.chooseGuided('a', null);
     store.accounts.chooseGuided('b', null);
     store.accounts.claimed('b', { developerId: 'd', handle: 'h' });
-    store.accounts.chooseDeveloper('c');
+    store.accounts.chooseDeveloper('c', null);
     expect(store.accounts.funnel()).toEqual({ guided: 2, claimed: 1 });
   });
 });

@@ -1,0 +1,85 @@
+{
+  "name": "Zynd: answer a job later",
+  "nodes": [
+    {
+      "id": "c1",
+      "name": "Zynd Trigger",
+      "type": "CUSTOM.zyndTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "c2",
+      "name": "Do the work",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "result",
+              "type": "string",
+              "value": "={{ 'Done: ' + JSON.stringify($json.input) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3",
+      "name": "Finish the job",
+      "type": "CUSTOM.zynd",
+      "typeVersion": 1,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "operation": "completeJob",
+        "jobId": "={{ $('Zynd Trigger').item.json.jobId }}",
+        "outcome": "success",
+        "output": "={{ JSON.stringify({ answer: $json.result }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Zynd Trigger": {
+      "main": [
+        [
+          {
+            "node": "Do the work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Do the work": {
+      "main": [
+        [
+          {
+            "node": "Finish the job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

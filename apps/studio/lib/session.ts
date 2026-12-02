@@ -109,6 +109,24 @@ export function isGuidedDone(uid: string): boolean {
   return a?.experience === 'guided' && a.stage === 'done';
 }
 
+/** True when this person's account is a finished developer account: the only state that may use the developer pages and routes. */
+export function isDeveloperDone(uid: string): boolean {
+  const a = getStore().accounts.get(uid);
+  return a?.experience === 'developer' && a.stage === 'done' && Boolean(a.developerId);
+}
+
+/**
+ * For the developer pages: the session, and a finished developer account. A guided person is sent to their own front
+ * page; anyone else is sent to setup, which routes them by their stage.
+ */
+export async function requireDeveloperSession(next?: string): Promise<StudioSession> {
+  const session = await requireSession(next);
+  if (isPreview() || isDeveloperDone(session.uid)) return session;
+  if (isGuidedDone(session.uid)) redirect('/home');
+  const asked = next ?? (await headers()).get('x-studio-path');
+  redirect(`/auth/setup?next=${encodeURIComponent(safeNext(asked, '/developer'))}`);
+}
+
 /**
  * For the guided pages: the session, and a guided account that is done. Anyone else is sent to setup, which routes
  * them by their stage: to the choice, the name step or the developer preview.

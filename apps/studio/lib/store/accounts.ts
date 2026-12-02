@@ -72,9 +72,9 @@ export class Accounts {
     return this.update(userId, { min_trust: min });
   }
 
-  /** The person chose Developer: nothing is provisioned, ever (the developer preview is static). */
-  chooseDeveloper(userId: string): AccountRow {
-    return this.update(userId, { experience: 'developer', stage: 'done' });
+  /** The person chose Developer and has no identity yet: next they give their name, like a guided person. */
+  chooseDeveloper(userId: string, displayName: string | null): AccountRow {
+    return this.update(userId, { experience: 'developer', stage: 'name', display_name: displayName });
   }
 
   /** The person chose Guided and has no identity yet: next they give their name. */
@@ -82,9 +82,14 @@ export class Accounts {
     return this.update(userId, { experience: 'guided', stage: 'name', display_name: displayName });
   }
 
-  /** The person chose Guided and already had an identity with a handle: it is kept, and the name step is skipped. */
-  adoptExisting(userId: string, who: { displayName: string; developerId: string; handle: string }): AccountRow {
-    return this.update(userId, { experience: 'guided', stage: 'claimed', display_name: who.displayName, developer_id: who.developerId, handle: who.handle, returning_user: 1 });
+  /** The person chose and already had an identity with a handle: it is kept, and the name step is skipped. */
+  adoptExisting(userId: string, who: { displayName: string; developerId: string; handle: string }, experience: Experience = 'guided'): AccountRow {
+    return this.update(userId, { experience, stage: 'claimed', display_name: who.displayName, developer_id: who.developerId, handle: who.handle, returning_user: 1 });
+  }
+
+  /** A developer account from before developers got an identity (stage "done", no handle): back to the name step. */
+  reopenName(userId: string): AccountRow {
+    return this.update(userId, { stage: 'name' });
   }
 
   /** The name was submitted and the claim is under way. */

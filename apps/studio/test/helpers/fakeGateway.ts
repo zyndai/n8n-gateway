@@ -11,6 +11,9 @@ export class FakeGateway implements GatewayClient {
   attestationChecks: unknown[] = [];
   attestationResult: { verified: boolean; requestHashMatches: boolean; signedAt: string | null } = { verified: true, requestHashMatches: true, signedAt: null };
   totals: ListingTotals[] = [];
+  keyUsage: import('@/lib/gateway/client').KeyUsageReport['keys'] = [];
+  keyUsageFails = false;
+  series: import('@/lib/gateway/client').DailyStat[] = [];
   /** The network's own counts for agents it hosts (C19), by network ID. */
   records: Record<string, NetworkRecord> = {};
   recordCalls: string[][] = [];
@@ -110,6 +113,11 @@ export class FakeGateway implements GatewayClient {
       },
       listTasks: async (q) => this.tasks.filter((t) => !q.listingId || t.listingId === q.listingId),
       analytics: async () => this.totals,
+      analyticsSeries: async () => ({ series: this.series, totals: this.totals }),
+      apiKeyUsage: async (days) => {
+        if (this.keyUsageFails) throw new GatewayError('not counted here', 503, 'GATEWAY_UNAVAILABLE');
+        return { days, since: '2026-11-01', keys: this.keyUsage };
+      },
       wallet: async (): Promise<WalletView> => {
         if (this.walletFails) throw new GatewayError('chain down', 502, 'GATEWAY_UNAVAILABLE');
         return { payer: '0x90eba483ad984DeC6F0416e23fe68F138a015583', payerBalanceUsd: this.payerBalanceUsd, listings: this.listings.map((l, i) => ({ listingId: l.id, name: l.name, address: `0x${(i + 1).toString(16).padStart(40, '0')}`, balanceUsd: this.listingBalanceUsd })) };

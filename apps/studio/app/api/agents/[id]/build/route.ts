@@ -3,6 +3,8 @@ import { BUILD_MESSAGE_MAX, runBuild } from '@/lib/builder/build';
 import { encodeEvent, type BuildEvent, type Numbered } from '@/lib/builder/events';
 import { forgetAgents } from '@/lib/data';
 import { follow, getJob, jobKey, startJob, stopJob, type Job } from '@/lib/builder/jobs';
+import { runRecipe } from '@/lib/builder/recipe';
+import { parseHelperPins, recipeFor } from '@/lib/recipes';
 import { agentsFor, services } from '@/lib/services';
 import { getStore } from '@/lib/store/server';
 
@@ -73,8 +75,23 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (e.type === 'progress' && e.step === 'ready') getStore().activity.add(session.uid, 'build_completed', id);
     emit(e);
   };
+  // A suggestion sent unchanged is set up from its ready-made setup (no builder AI); anything else is an ordinary build.
+  const recipe = recipeFor(body.recipe, body.message);
   const job = startJob(jobKey(session.uid, id), message, (emit, signal) =>
-    runBuild(
+    recipe
+      ? runRecipe(
+          {
+            agents: agentsFor(session),
+            registry: s.registry,
+            pins: parseHelperPins(process.env.STUDIO_RECIPE_HELPERS),
+            purpose: (listingId, purpose) => getStore().assistants.save(session.uid, listingId, purpose),
+            log: console,
+          },
+          { agentId: id, recipe },
+          countReady(emit),
+          signal,
+        )
+      : runBuild(
       {
         agents: agentsFor(session),
         registry: s.registry,

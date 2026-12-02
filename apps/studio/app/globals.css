@@ -176,7 +176,7 @@
   --shadow-composer: var(--shadow-composer);
   --shadow-raised: var(--shadow-raised);
 
-  /* Type scale (docs/STUDIO_UX_PLAN.md, step 1). One family (Inter), a 16px base, seven named sizes and the weights
+  /* Type scale. One family (Inter), a 16px base, seven named sizes and the weights
    * 400 / 500 / 600. The Tailwind defaults (text-sm, text-xs, text-xl ...) are switched off so a stray one cannot
    * creep back in: `test/type-guard.test.ts` also fails on them. */
   --text-*: initial;
@@ -342,7 +342,7 @@
   }
 }
 
-/* Loading placeholders (docs/STUDIO_UX_PLAN.md, step 3b): the --track grey with a soft shimmer. The shimmer is a plain
+/* Loading placeholders: the --track grey with a soft shimmer. The shimmer is a plain
  * highlight that stops, leaving the grey block, when reduced motion is turned on. */
 @keyframes studio-shimmer {
   to {

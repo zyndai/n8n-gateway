@@ -19,6 +19,7 @@
     "build-storybook": "storybook build -o storybook-static",
     "test-storybook": "vitest run --config vitest.storybook.config.mts",
     "demo:seed": "tsx --env-file-if-exists=.env scripts/demo-seed.ts",
+    "developer:remove": "tsx --env-file-if-exists=.env scripts/developer-remove.ts",
     "demo:reset": "tsx --env-file-if-exists=.env scripts/demo-reset.ts"
   },
   "dependencies": {

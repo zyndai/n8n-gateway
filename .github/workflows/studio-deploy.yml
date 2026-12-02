@@ -1,5 +1,5 @@
 name: Studio Deploy
-# Deploys ONLY Zynd Studio (studio.thenorthbound.agency) when Studio changes are pushed. Gateway and n8n are not restarted.
+# Deploys ONLY Zynd Studio (studio.zynd.ai) when Studio changes are pushed. Gateway and n8n are not restarted.
 # Studio CI (lint, typecheck, tests, build) runs on the same push; the image build on the server is the final gate and
 # rolls back on a failed health check. Can also be run by hand for any ref.
 on:
@@ -45,4 +45,4 @@ jobs:
           ssh "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "cd /opt/zynd-n8n-gateway/src && git fetch -q origin && git checkout -q $SHA -- scripts/deploy/deploy-studio.sh && bash scripts/deploy/deploy-studio.sh $SHA"
       - name: Check
-        run: curl -fsS --retry 5 --retry-delay 5 https://studio.thenorthbound.agency/api/health
+        run: curl -fsS --retry 5 --retry-delay 5 https://studio.zynd.ai/api/health

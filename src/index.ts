@@ -37,6 +37,8 @@ if (config.databaseUrl) {
   setInterval(sweep, 60_000).unref();
   // M1.11 / M5.3: resume this instance's heartbeats, then keep them in line with the database and
   // the live peers. With no peers this instance owns everything.
+  // G4.2: request counts per API key are written every 30 s, and once more at shutdown.
+  services.apiKeyUsage.start();
   services.cluster.start();
   void services.cluster.check().finally(() => services.coordinator.begin(config.cluster.reconcileIntervalMs));
 } else {
@@ -53,6 +55,8 @@ async function shutdown(signal: string): Promise<void> {
     s.heartbeats.shutdown();
   }
   server.close(async () => {
+    // The last counts go to the database before it is closed.
+    if (config.databaseUrl) await getServices().apiKeyUsage.stop().catch(() => undefined);
     await disconnectDb();
     process.exit(0);
   });

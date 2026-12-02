@@ -2,7 +2,7 @@ import 'server-only';
 import { ConfigError, isPreview } from './env';
 import { errorBody, guardWrite, readJson } from './api-guard';
 import { forgetAgents } from './data';
-import { getSession, getSignedInUser, isGuidedDone, type SignedInUser } from './session';
+import { getSession, getSignedInUser, isDeveloperDone, isGuidedDone, type SignedInUser } from './session';
 import type { StudioSession } from './session-cookie';
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -26,6 +26,28 @@ export async function apiSession(request: Request, opts: { write: boolean }): Pr
     if (!isGuidedDone(session.uid)) return json(403, { error: 'mode' });
     // A write is about to change this person's agents: what the pages remember about them is out of date from now on.
     if (opts.write) forgetAgents(session.did);
+    return session;
+  } catch (err) {
+    if (err instanceof ConfigError) return json(503, { error: 'not-configured' });
+    throw err;
+  }
+}
+
+/**
+ * The start of a developer portal route (docs/DEVELOPER_PORTAL_PLAN.md): the same checks, but only a finished developer
+ * account gets through. A guided account is refused here the way a developer is refused by `apiSession`.
+ */
+export async function apiDeveloper(request: Request, opts: { write: boolean }): Promise<StudioSession | Response> {
+  if (isPreview()) return json(403, { error: 'preview' });
+  if (opts.write) {
+    const g = guardWrite(request);
+    if (g === 'forbidden') return json(403, { error: 'forbidden' });
+    if (g === 'unsupported') return json(415, { error: 'bad-input' });
+  }
+  try {
+    const session = await getSession();
+    if (!session) return json(401, { error: 'signed-out' });
+    if (!isDeveloperDone(session.uid)) return json(403, { error: 'mode' });
     return session;
   } catch (err) {
     if (err instanceof ConfigError) return json(503, { error: 'not-configured' });

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { ConfigError, studioEnv } from './env';
 import { onboarding } from './onboarding-server';
-import { publicOrigin, safeNext } from './redirect';
+import { publicOrigin, safeNextIn } from './redirect';
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, sealSession } from './session-cookie';
 import { createClient } from './supabase/server';
 import { SetupError } from './setup';
@@ -17,7 +17,7 @@ export function googleName(meta: Record<string, unknown> | undefined): string {
 /**
  * After Google, or when the setup cookie is missing: check the Supabase user, then send them where their
  * onboarding stands (docs/studio/DESIGN.md §2.1). A new person goes to the choice, with nothing provisioned yet.
- * Only a guided person who is done gets the session cookie, and the page they asked for. Failures go back to the
+ * Only a person who is done gets the session cookie, and the page they asked for (when it is in their own area). Failures go back to the
  * sign-in page with a plain reason, and never show a stack trace.
  */
 export async function finishSignIn(request: Request, nextPath: string | null): Promise<NextResponse> {
@@ -40,7 +40,7 @@ export async function finishSignIn(request: Request, nextPath: string | null): P
       path: '/',
       maxAge: SESSION_MAX_AGE_S,
     });
-    return to(safeNext(nextPath, out.next));
+    return to(safeNextIn(out.next.startsWith('/developer') ? 'developer' : 'guided', nextPath, out.next));
   } catch (err) {
     if (err instanceof ConfigError) {
       console.error(err.message);

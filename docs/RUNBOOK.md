@@ -126,11 +126,11 @@ Studio (`apps/studio`, [plan](STUDIO_PLAN.md)) is one more container next to the
 
 **Server setup, once**
 
-1. Point a subdomain (for example `studio.thenorthbound.agency`) at the server and add it to the reverse proxy, forwarding to `127.0.0.1:3100`. Nginx:
+1. Point a subdomain (for example `studio.zynd.ai`) at the server and add it to the reverse proxy, forwarding to `127.0.0.1:3100`. Nginx:
 
    ```nginx
    server {
-     server_name studio.thenorthbound.agency;
+     server_name studio.zynd.ai;
      listen 443 ssl;                       # certificate lines as for the Gateway's server block
      location / {
        proxy_pass http://127.0.0.1:3100;
@@ -141,7 +141,7 @@ Studio (`apps/studio`, [plan](STUDIO_PLAN.md)) is one more container next to the
    }
    ```
 
-   Caddy: `studio.thenorthbound.agency { reverse_proxy 127.0.0.1:3100 }`.
+   Caddy: `studio.zynd.ai { reverse_proxy 127.0.0.1:3100 }`.
 2. Create `/opt/zynd-n8n-gateway/studio.env` (mode 600) from [`apps/studio/.env.example`](../apps/studio/.env.example). Start with `STUDIO_PREVIEW=1`, `STUDIO_PUBLIC_URL`, and `SESSION_JWT_SECRET` (any 32+ characters in preview): that serves the sample screens. For sign-in, add the Supabase pair, `STUDIO_SERVICE_TOKEN`, `N8N_API_KEY` and `N8N_MCP_TOKEN`, and unset `STUDIO_PREVIEW`.
 3. Add `STUDIO_SERVICE_TOKEN` and `AGENTDNS_WEBHOOK_SECRET` to the Gateway's `/opt/zynd-n8n-gateway/.env`, and restart the Gateway (the next deploy does it).
 4. In the zynd.ai Supabase project, add `{STUDIO_PUBLIC_URL}/auth/callback` to the allowed redirect URLs.
@@ -172,7 +172,7 @@ Things to know when it runs:
 
 **Deploy.** `scripts/deploy/deploy.sh` builds and starts the `zynd-studio` container after the Gateway and n8n are healthy, only when `studio.env` exists. A Studio failure is reported and rolls Studio back to its previous image, and never fails the Gateway deploy. `studio` joins the `zynd-n8n-net` network, so `N8N_API_URL=http://zynd-n8n:5678` and `N8N_MCP_URL=http://zynd-n8n:5678/mcp-server/http` work from inside it; the Gateway is reached at its public `GATEWAY_URL`.
 
-**Check.** `curl https://studio.thenorthbound.agency/api/health` answers `{"ok":true}`. `docker logs zynd-studio` shows setup failures as `sign-in setup failed at "identity" | "key" | "credential"`: `identity` = the Gateway or registry (check `STUDIO_SERVICE_TOKEN`, `AGENTDNS_WEBHOOK_SECRET`), `key` = the Gateway's API key route, `credential` = n8n (check `N8N_API_KEY`, `N8N_MCP_TOKEN`). Setup is safe to retry: a person signing in again resumes where it stopped.
+**Check.** `curl https://studio.zynd.ai/api/health` answers `{"ok":true}`. `docker logs zynd-studio` shows setup failures as `sign-in setup failed at "identity" | "key" | "credential"`: `identity` = the Gateway or registry (check `STUDIO_SERVICE_TOKEN`, `AGENTDNS_WEBHOOK_SECRET`), `key` = the Gateway's API key route, `credential` = n8n (check `N8N_API_KEY`, `N8N_MCP_TOKEN`). Setup is safe to retry: a person signing in again resumes where it stopped.
 
 **Rollback.** Redeploy an earlier commit, or `docker rm -f zynd-studio` (the Gateway and n8n do not notice). Sign-in is Supabase's and assistants are Gateway listings; the only thing Studio itself keeps is its SQLite file (next section), which survives a rollback because it is a volume.
 
@@ -184,4 +184,30 @@ Studio keeps one SQLite file, `/data/studio.db` in the container (volume `zynd-s
 - **Restore.** Stop Studio, put the backup at `/data/studio.db` (delete `studio.db-wal` and `studio.db-shm`), start it. Losing the file only loses Studio-side history: identities, assistants and balances live in the Gateway and on the chain. A person whose row is gone sees the choice once more and keeps their handle (Studio asks the Gateway first).
 - **Corrupt or from a newer build.** Studio refuses to start the store and the pages show the error page; restore from backup. A file from a newer build is refused rather than guessed at.
 - **The funnel.** Run `npm run metrics -w apps/studio` with `STUDIO_DB_PATH` pointing at a copy of the file. It prints the guided funnel with denominators and the guardrails (duplicate claims should be zero).
-- **Gateway settings Studio relies on.** `X402_ASSET` must be aUSD (`0xbeA3…C791808`, token name "AirnodeHub USD", version 1, 6 decimals) so balances read in the token the assistants pay in, and `AIRNODE_PATH_HOSTS` (default `airnodes.api3.org`) lets listings served at their own path (such as `https://airnodes.api3.org/aerodatabox/`) be called.
+- **Gateway settings Studio relies on.** `X402_ASSET` must be aUSD (`0xbeA3…C791808`, token name "AirnodeHub USD", version 1, 6 decimals) so balances read in the token the assistants pay in, and `AIRNODE_PATH_HOSTS` (default `airnodes.api3.org`) lets listings served at their own path (such as `https://airnodes.api3.org/aerodatabox/`) be called. Since Dec 2026 every AirnodeHub listing lives at that path form, and AirnodeHub charges USDC on Base mainnet (`eip155:8453`, `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`). With the default `AIRNODE_NETWORK` / `AIRNODE_ASSET` (aUSD on Base Sepolia), every priced AirnodeHub call fails and only free operations work. Set both to the mainnet USDC values and fund the paying wallets in real USDC (decision D-B1 in `docs/studio-demo/AGENT_STORY.md`). `X402_ASSET` stays aUSD: it is the token agents pay each other in.
+
+## Developer portal
+
+People who choose **Developer** in Studio get a portal (`/developer`): API keys, usage, their agents, calls, wallet and docs, and an account on the shared n8n (`https://n8n-gateway.zynd.ai`) with the email they signed in with and a password Studio generates, keeps sealed and shows in the portal. The plan and the reasons are in [DEVELOPER_PORTAL_PLAN.md](DEVELOPER_PORTAL_PLAN.md).
+
+**Turn it on, in this order.** The portal itself needs nothing new; the n8n accounts need all of the following, and `DEVELOPER_N8N` stays off until the proxy step is checked. Until then a developer sees "n8n accounts are not switched on yet" and can still use keys, agents, usage and the docs.
+
+1. **Close n8n's account routes at the proxy.** Any n8n member can ask `GET /rest/users` and get the name and **email of every account**, and n8n has its own sign-up, invitation and password pages. Studio creates the accounts and shows the password, so none of those may be reachable from the internet. Put the rules from [`scripts/deploy/nginx-n8n.conf`](../scripts/deploy/nginx-n8n.conf) (and its [`nginx-n8n-proxy.conf`](../scripts/deploy/nginx-n8n-proxy.conf), installed as `/etc/nginx/zynd-n8n-proxy.conf`) into the n8n host's server block, then `nginx -t && nginx -s reload`. Studio calls n8n at `http://zynd-n8n:5678` inside the Docker network, which does not pass through nginx, so it is not affected.
+2. **Check it.** `scripts/deploy/check-n8n-proxy.sh https://n8n-gateway.zynd.ai` must end with `All rules hold.` It sends only requests the rules refuse before n8n sees them, a sign-in page and a health check. (Checked on n8n 2.47.0 in a real browser as a member: the editor, credentials, executions and API settings all work; the only refused request is the sidebar's silent `GET /rest/users`. A member cannot edit their profile or change their password in n8n: Studio does that.)
+3. **Give Studio's n8n key the user scopes.** In n8n (through the tunnel, step below): Settings → n8n API → the key Studio uses as `N8N_API_KEY` needs `user:create`, `user:list`, `user:read` and `user:delete` besides what it has. Studio invites a member and gets the invitation token through the public API, so it never needs the owner's password.
+4. **Settings in `studio.env`:** `STUDIO_SECRETS_KEY` (`openssl rand -hex 32`; seals each developer's n8n password), then `DEVELOPER_N8N=1`. Optional: `DEV_N8N_URL` (default `https://n8n-gateway.zynd.ai`), `DEV_GATEWAY_URL` (the Gateway's public address shown in the docs; default `GATEWAY_URL`). **Back `STUDIO_SECRETS_KEY` up with the other secrets.** Lose it and every stored password is unreadable: nobody is locked out of Studio, but each developer has to be reset (below).
+5. **Deploy** (this also applies the n8n limits below and the Gateway's new table), then sign in with a test Google account, choose Developer, and walk through: the n8n page shows the email and password, **Open n8n** signs in, a Zynd Trigger can be bound to a new agent, and a call shows under Calls and Usage.
+
+**The n8n server's limits** (`deploy.sh`, because developers share it with every Studio agent): `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, `NODES_EXCLUDE` for Execute Command, Local File Trigger and Read/Write File, `N8N_CONCURRENCY_PRODUCTION_LIMIT=10`, `EXECUTIONS_TIMEOUT=300` (`_MAX=600`), run history pruned after 7 days (`EXECUTIONS_DATA_MAX_AGE=168`), and 2 GB of memory. Members can still reach anything on the `zynd-n8n-net` network, so every service there needs its own credential: n8n's Postgres (a strong password), the Gateway's `/internal/v1` (Session JWT) and `/metrics` (`METRICS_TOKEN`), and Studio's internal routes (service token). Check that before the first outside developer.
+
+**The owner's own n8n access** is now only through an SSH tunnel: `ssh -L 5678:127.0.0.1:5678 <server>`, then `http://localhost:5678`. The public host refuses the user and owner pages.
+
+**Things to know when it runs**
+
+- **Setup failures.** `docker logs zynd-studio` shows `developer setup: account failed`, `key failed` or `credential failed`. `account` = n8n (`N8N_API_URL`, the key's user scopes, the proxy not sitting between Studio and n8n); `key` = the Gateway; `credential` = n8n sign-in or the `Zynd API` credential type (the Zynd nodes must be installed on the n8n image). n8n rate limits sign-ins, so the portal says "wait a moment" and "Try again" works after a minute. Setup is safe to repeat: it resumes at the step that stopped.
+- **An email that already had an n8n account** that Studio did not create (the owner's, or one made by hand) is left alone: the portal says so, shows no password and adds no credential.
+- **"This password no longer matches n8n"** (Reset password says so) means the n8n account was changed somewhere Studio does not control. Remove the developer and let the portal set a fresh account up: `npm run developer:remove -w apps/studio -- --handle <username>` (add `--dry-run` first). **It deletes their n8n workflows and credentials**, so ask them to export what they need first.
+- **Removing a developer** is the same command. It deletes the n8n account, revokes the Gateway key behind their n8n credential and forgets Studio's row. An account Studio did not create is never deleted from n8n.
+- **The password** is shown only on request, hides again after 30 seconds, and each reveal is recorded as `dev_n8n_password_shown` in Studio's activity (ten reveals an hour per person, five resets).
+- **Request counts per API key** come from a Gateway table (`n8n_api_key_usage`) that is written every 30 seconds and when the Gateway stops, so the Usage page can be up to half a minute behind. A Gateway older than this release leaves that column out; nothing else changes.
+- **Licence.** Letting outside developers build on an n8n we host may need n8n's Embed licence (Sustainable Use License). Get an answer from n8n before inviting outside developers.

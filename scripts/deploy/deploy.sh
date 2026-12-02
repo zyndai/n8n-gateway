@@ -82,12 +82,18 @@ fi
 docker start zynd-n8n-postgres >/dev/null 2>&1 || true
 for i in $(seq 1 30); do docker exec zynd-n8n-postgres pg_isready -U n8n >/dev/null 2>&1 && break; sleep 1; done
 docker rm -f zynd-n8n >/dev/null 2>&1 || true
+# Developers share this server (docs/DEVELOPER_PORTAL_PLAN.md, N3.4): no server commands or files, no env access from a
+# step, bounded runs, and run history that cleans itself up.
 docker run -d --name zynd-n8n --restart unless-stopped --network "$NET" \
-  -p "127.0.0.1:$N8N_PORT:5678" --memory 1g -v zynd-n8n-data:/home/node/.n8n \
+  -p "127.0.0.1:$N8N_PORT:5678" --memory 2g -v zynd-n8n-data:/home/node/.n8n \
   -e DB_TYPE=postgresdb -e DB_POSTGRESDB_HOST=zynd-n8n-postgres -e DB_POSTGRESDB_PORT=5432 \
   -e DB_POSTGRESDB_DATABASE=n8n -e DB_POSTGRESDB_USER=n8n -e DB_POSTGRESDB_PASSWORD="$N8N_PG_PASSWORD" \
   -e N8N_HOST="$N8N_HOST" -e N8N_PORT=5678 -e N8N_PROTOCOL="$N8N_PROTOCOL" -e WEBHOOK_URL="$N8N_WEBHOOK_URL" \
   -e N8N_PROXY_HOPS=1 -e N8N_SECURE_COOKIE=true -e GENERIC_TIMEZONE=UTC -e N8N_ENCRYPTION_KEY="$N8N_ENCRYPTION_KEY" \
+  -e N8N_BLOCK_ENV_ACCESS_IN_NODE=true \
+  -e NODES_EXCLUDE='["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger","n8n-nodes-base.readWriteFile"]' \
+  -e N8N_CONCURRENCY_PRODUCTION_LIMIT=10 -e EXECUTIONS_TIMEOUT=300 -e EXECUTIONS_TIMEOUT_MAX=600 \
+  -e EXECUTIONS_DATA_PRUNE=true -e EXECUTIONS_DATA_MAX_AGE=168 \
   "zynd-n8n:$SHA" >/dev/null
 for i in $(seq 1 45); do
   curl -fsS "http://127.0.0.1:$N8N_PORT/healthz" >/dev/null 2>&1 && { echo "==> n8n healthy"; break; }

@@ -60,12 +60,12 @@ describe('the choice (R1)', () => {
     expect(gw.lookups).toEqual([]);
   });
 
-  it('Developer: static preview, never provisioned, never looked up', async () => {
+  it('Developer, new person: the same read-only look-up, then the name step. Nothing is provisioned yet', async () => {
     const out = await svc.choose(maya, 'developer');
-    expect(out).toMatchObject({ next: '/developer', profile: { experience: 'developer', stage: 'done', handle: null } });
+    expect(out).toMatchObject({ next: '/welcome/name', profile: { experience: 'developer', stage: 'name', handle: null, displayName: 'Maya R.' } });
     expect(out.session).toBeUndefined();
     expect(gw.provisionCalls).toEqual([]);
-    expect(gw.lookups).toEqual([]);
+    expect(gw.lookups).toEqual([maya.id]);
     expect(n8n.creates).toBe(0);
     expect(store.activity.recent(maya.id).map((e) => e.type)).toEqual(['experience_selected']);
   });
@@ -73,9 +73,19 @@ describe('the choice (R1)', () => {
   it('Developer cannot be switched to Guided, and repeating the same choice changes nothing', async () => {
     await svc.choose(maya, 'developer');
     await expect(svc.choose(maya, 'guided')).rejects.toMatchObject({ code: 'already_chosen' });
-    expect(await svc.choose(maya, 'developer')).toMatchObject({ next: '/developer' });
+    expect(await svc.choose(maya, 'developer')).toMatchObject({ next: '/welcome/name' });
     expect(gw.provisionCalls).toEqual([]);
     expect(store.activity.count(maya.id, 'experience_selected')).toBe(1);
+  });
+
+  it('Developer who already has an identity keeps it and goes straight to the portal, with a session and no guided credential', async () => {
+    gw.existingDeveloper = { developerId: 'zns:dev:old', handle: 'ada-lovelace-x7k2', name: 'Ada Lovelace' };
+    const out = await svc.choose(maya, 'developer');
+    expect(out).toMatchObject({ next: '/developer', profile: { experience: 'developer', stage: 'done', handle: 'ada-lovelace-x7k2', returning: true } });
+    expect(out.session).toMatchObject({ did: 'zns:dev:old', handle: 'ada-lovelace-x7k2', email: maya.email });
+    expect(gw.provisionCalls).toEqual([]);
+    expect(gw.apiKeys).toHaveLength(0);
+    expect(n8n.creates).toBe(0);
   });
 
   it('Guided, new person: asks the Gateway read-only, then the name step, with Google\'s name to start from', async () => {
@@ -201,15 +211,43 @@ describe('the name and the claim (R2)', () => {
   });
 });
 
-describe('the invariant: nothing is provisioned before a choice, or for Developer', () => {
-  it('submitName without a choice, or after Developer, is refused and provisions nothing', async () => {
+describe('the invariant: nothing is provisioned before a choice', () => {
+  it('submitName without a choice is refused and provisions nothing', async () => {
     await expect(svc.submitName(maya, 'Maya Rao')).rejects.toBeInstanceOf(OnboardingError);
     await expect(svc.submitName(maya, 'Maya Rao')).rejects.toMatchObject({ code: 'wrong_stage' });
-    const dev: OnboardingUser = { id: 'dev-user', name: 'Dev', email: 'd@example.com' };
-    await svc.choose(dev, 'developer');
-    await expect(svc.submitName(dev, 'Dev Person')).rejects.toMatchObject({ code: 'wrong_stage' });
     expect(gw.provisionCalls).toEqual([]);
     expect(n8n.creates).toBe(0);
+  });
+});
+
+describe('Developer: name, claim, portal', () => {
+  it('claims a handle like a guided person, makes no key and no credential, and ends in the portal with a session', async () => {
+    await svc.choose(maya, 'developer');
+    const out = await svc.submitName(maya, 'Maya Rao');
+    expect(out).toMatchObject({ next: '/developer', profile: { experience: 'developer', stage: 'done', handle: 'maya-rao-x7k2', displayName: 'Maya Rao' } });
+    expect(out.session).toMatchObject({ handle: 'maya-rao-x7k2', name: 'Maya Rao', email: maya.email });
+    expect(gw.provisionCalls).toHaveLength(1);
+    // The n8n account is the portal's own setup: onboarding makes no key and no guided credential.
+    expect(gw.apiKeys).toHaveLength(0);
+    expect(n8n.creates).toBe(0);
+    expect(store.activity.count(maya.id, 'workspace_ready')).toBe(1);
+  });
+
+  it('a registry outage returns to the name step with the name kept, and a retry works', async () => {
+    await svc.choose(maya, 'developer');
+    gw.provisionFails = new GatewayError('down', 502, 'GATEWAY_UNAVAILABLE');
+    await expect(svc.submitName(maya, 'Maya Rao')).rejects.toMatchObject({ code: 'registry' });
+    expect(store.accounts.get(maya.id)).toMatchObject({ stage: 'name', displayName: 'Maya Rao' });
+    gw.provisionFails = null;
+    expect(await svc.submitName(maya, 'Maya Rao')).toMatchObject({ next: '/developer' });
+  });
+
+  it('repeating the name step returns the same handle and the portal', async () => {
+    await svc.choose(maya, 'developer');
+    const first = await svc.submitName(maya, 'Maya Rao');
+    const again = await svc.submitName(maya, 'Maya Rao');
+    expect(again).toMatchObject({ next: '/developer', profile: { handle: first.profile.handle } });
+    expect(gw.provisionCalls).toHaveLength(1);
   });
 });
 
@@ -225,9 +263,23 @@ describe('resume (after Google, or when the cookie is gone)', () => {
     expect(gw.provisionCalls).toEqual([]);
   });
 
-  it('Developer goes to the preview and gets no session', async () => {
+  it('a developer who has not finished goes to the name step; a finished one gets the portal and a session without any network call', async () => {
     await svc.choose(maya, 'developer');
-    expect(await svc.resume(maya)).toEqual({ next: '/developer' });
+    expect(await svc.resume(maya)).toEqual({ next: '/welcome/name' });
+    const done = await svc.submitName(maya, 'Maya Rao');
+    const calls = gw.provisionCalls.length;
+    const out = await svc.resume(maya);
+    expect(out).toMatchObject({ next: '/developer', session: { handle: done.profile.handle, name: 'Maya Rao', email: maya.email } });
+    expect(gw.provisionCalls).toHaveLength(calls);
+    expect(n8n.creates).toBe(0);
+  });
+
+  it('a developer account from before developers had an identity is asked for a name', async () => {
+    store.accounts.ensure(maya.id);
+    store.db.prepare("UPDATE account SET experience = 'developer', stage = 'done' WHERE user_id = ?").run(maya.id);
+    expect(await svc.resume(maya)).toEqual({ next: '/welcome/name' });
+    expect(store.accounts.get(maya.id)).toMatchObject({ experience: 'developer', stage: 'name', handle: null });
+    expect(await svc.submitName(maya, 'Maya Rao')).toMatchObject({ next: '/developer' });
   });
 
   it('a finished guided person gets Home and a session (the idempotent recovery), with the same handle', async () => {
@@ -248,7 +300,8 @@ describe('two people stay apart', () => {
     await svc.choose(maya, 'guided');
     await svc.choose(lena, 'developer');
     await svc.submitName(maya, 'Maya Rao');
-    expect(store.accounts.get(lena.id)).toMatchObject({ experience: 'developer', handle: null, displayName: null });
+    expect(store.accounts.get(lena.id)).toMatchObject({ experience: 'developer', handle: null });
+    expect(store.accounts.get(lena.id)?.displayName).not.toBe('Maya Rao');
     expect(store.accounts.get(maya.id)).toMatchObject({ experience: 'guided', handle: 'maya-rao-x7k2' });
   });
 });

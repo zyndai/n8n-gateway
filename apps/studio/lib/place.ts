@@ -1,4 +1,4 @@
-// Your place on a page (docs/STUDIO_UX_PLAN.md, step 3a): the network panel toggle, the draft in each chat and the scroll
+// Your place on a page: the network panel toggle, the draft in each chat and the scroll
 // position in each chat are kept in sessionStorage for this tab. Every read and write is guarded: without storage the page
 // simply starts fresh.
 const PREFIX = 'studio.place.';

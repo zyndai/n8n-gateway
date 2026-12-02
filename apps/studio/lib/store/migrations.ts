@@ -163,4 +163,20 @@ ALTER TABLE inbox_item ADD COLUMN signed TEXT;
   `
 CREATE INDEX account_developer ON account (developer_id);
 `,
+  // v6: a developer's n8n account (docs/DEVELOPER_PORTAL_PLAN.md, P1.3). `password_enc` is sealed with STUDIO_SECRETS_KEY.
+  `
+CREATE TABLE developer_n8n (
+  user_id          TEXT PRIMARY KEY,
+  email            TEXT NOT NULL,
+  n8n_user_id      TEXT,
+  password_enc     TEXT,
+  credential_id    TEXT,
+  gateway_key_id   TEXT,
+  state            TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','ready','failed','linked_external')),
+  failed_step      TEXT,
+  password_set_at  TEXT,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+`,
 ];

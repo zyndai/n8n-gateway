@@ -1,0 +1,58 @@
+{
+  "name": "Zynd: a paid agent",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Zynd Trigger",
+      "type": "CUSTOM.zyndTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "output",
+              "type": "string",
+              "value": "={{ 'You asked: ' + (typeof $json.input === 'string' ? $json.input : JSON.stringify($json.input)) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Zynd Trigger": {
+      "main": [
+        [
+          {
+            "node": "Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

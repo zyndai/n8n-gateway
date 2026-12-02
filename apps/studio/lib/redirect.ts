@@ -7,6 +7,16 @@ export function safeNext(value: string | null | undefined, fallback = '/home'): 
 }
 
 /**
+ * `safeNext`, and also only a page of the area the account belongs to. A developer sent from `/home` (or a guided
+ * person from `/developer`) lands on their own front page instead of being bounced between the two areas.
+ */
+export function safeNextIn(area: 'guided' | 'developer', value: string | null | undefined, fallback: string): string {
+  const next = safeNext(value, fallback);
+  const inDeveloper = /^\/developer(?:[/?#]|$)/.test(next);
+  return (area === 'developer') === inDeveloper ? next : fallback;
+}
+
+/**
  * The address people use to reach Studio. Behind the reverse proxy the request URL names the container, so
  * prefer `STUDIO_PUBLIC_URL`, then the proxy's forwarded headers, then the request's own origin.
  */

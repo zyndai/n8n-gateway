@@ -229,7 +229,13 @@ export type ActivityType =
   | 'assistant_hired'
   | 'problem_reported'
   | 'memory_saved'
-  | 'memory_forgotten';
+  | 'memory_forgotten'
+  | 'dev_n8n_ready'
+  | 'dev_n8n_failed'
+  | 'dev_n8n_linked'
+  | 'dev_n8n_password_shown'
+  | 'dev_n8n_password_reset'
+  | 'dev_n8n_removed';
 
 /** Stored activity. `props` holds ids, statuses and amounts only: never names, prompts or traveller data. */
 export interface ActivityEvent {

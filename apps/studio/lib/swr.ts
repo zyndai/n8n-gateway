@@ -1,4 +1,4 @@
-// A small "answer from the old copy while it is re-read" cache (docs/STUDIO_UX_PLAN.md, step 3a, server side).
+// A small "answer from the old copy while it is re-read" cache.
 //
 // A read is kept for `ttlMs`. After that the old copy is still returned straight away, for up to `staleMaxMs`, while one
 // quiet re-read replaces it. So a slow read (the chain, 365 days of analytics) is waited for once, not every time the

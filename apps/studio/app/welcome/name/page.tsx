@@ -22,11 +22,11 @@ export default async function NamePage() {
     );
   }
   const profile = onboarding().profile(user);
-  // Only a guided person who has not finished belongs here.
-  if (profile.experience !== 'guided' || profile.stage === 'done' || profile.stage === 'choose') redirect(routeFor(profile));
+  // Only someone who has chosen, and has not finished, belongs here.
+  if (!profile.experience || profile.stage === 'done' || profile.stage === 'choose') redirect(routeFor(profile));
   return (
     <OnboardingFrame>
-      <NameForm initialName={profile.displayName ?? user.name} handle={profile.handle} stage={profile.stage} picture={user.picture} preview={false} />
+      <NameForm initialName={profile.displayName ?? user.name} handle={profile.handle} stage={profile.stage} picture={user.picture} preview={false} experience={profile.experience} />
     </OnboardingFrame>
   );
 }

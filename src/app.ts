@@ -21,7 +21,7 @@ export interface AppDeps {
   metrics?: Metrics;
   /** Resolved per request so the app can boot without a database. Defaults to the real services. */
   listings?: () => ListingService;
-  dashboard?: Partial<Pick<DashboardDeps, 'apiKeys' | 'tasks' | 'wallet' | 'identityProof' | 'verifyLimiter' | 'airnode' | 'trackRecord' | 'approvals' | 'recordLimiter' | 'signLimiter'>>;
+  dashboard?: Partial<Pick<DashboardDeps, 'apiKeys' | 'apiKeyUsage' | 'tasks' | 'wallet' | 'identityProof' | 'verifyLimiter' | 'airnode' | 'trackRecord' | 'approvals' | 'recordLimiter' | 'signLimiter'>>;
   /** Per-route-group overrides; each defaults to the real services, resolved per request. */
   n8n?: Partial<N8nDeps>;
   /** Studio's provisioning route; `provisioner` defaults to the real service (and answers 503 when it is not configured). */
@@ -53,6 +53,14 @@ export function createApp(deps: AppDeps = {}): Express {
       airnode: () => getServices().airnode,
       a2a: () => getServices().a2a,
       rateLimiter: () => rateLimiter,
+      // Counting is bookkeeping: without a database (or services) a request is simply not counted, never refused.
+      usage: () => {
+        try {
+          return getServices().apiKeyUsage;
+        } catch {
+          return undefined;
+        }
+      },
       ...deps.n8n,
     }),
   );
@@ -85,6 +93,7 @@ export function createApp(deps: AppDeps = {}): Express {
       config,
       listings,
       apiKeys: () => getServices().apiKeySvc,
+      apiKeyUsage: () => getServices().apiKeyUsage,
       tasks: () => getServices().tasks,
       wallet: () => getServices().wallet,
       identityProof: () => getServices().identityProof,

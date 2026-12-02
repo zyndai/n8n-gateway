@@ -1,6 +1,6 @@
 'use client';
 
-// Home's content, read from the browser's data cache (docs/STUDIO_UX_PLAN.md, step 3a): the page shows at once from what
+// Home's content, read from the browser's data cache: the page shows at once from what
 // the browser has, the balances (from the chain) fill in when they arrive, and everything refreshes in the background.
 import { AssistantsCard, type AssistantRow } from '@/components/assistants-card';
 import { BalanceCard } from '@/components/balance-card';

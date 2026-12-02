@@ -5,6 +5,7 @@ import { copy } from './copy';
 import { trustScore } from './trust';
 import { fakeListings } from './demo';
 import type { NetCall, ToolView } from './network';
+import { recipeCostUsd, type Recipe } from './recipes';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -191,6 +192,37 @@ export function sampleBuildScript(): Scripted[] {
     [500, { type: 'progress', step: 'ready' }],
     [0, act('s8', b.ready, 'done')],
     [0, { type: 'text', delta: `\n\n${copy.create.ready}` }],
+    [100, { type: 'done' }],
+  ];
+}
+
+/** Preview mode: a ready-made assistant being set up, as the same events the server sends (lib/builder/recipe.ts). */
+export function sampleRecipeScript(recipe: Recipe): Scripted[] {
+  const b = copy.build;
+  const r = copy.recipe;
+  const tools = (state: PartState): Part[] => recipe.helpers.map((h) => ({ id: `tool:${h.name}`, kind: 'helper', label: h.name, detail: h.what, priceUsd: h.priceUsd, state }));
+  const preview = { name: recipe.name, does: recipe.summary, helpers: recipe.helpers.map((h) => ({ ...h })), costUsd: recipeCostUsd(recipe.helpers), suggestedPriceUsd: recipe.priceUsd, reads: recipe.reads, rule: recipe.rule, asksBefore: recipe.asksBefore };
+  return [
+    [300, { type: 'text', delta: r.intro(recipe.name) }],
+    [300, { type: 'progress', step: 'finding' }],
+    ...recipe.helpers.flatMap((h, i): Scripted[] => [
+      [0, act(`f${i}`, b.searching(h.name))],
+      [650, act(`f${i}`, r.found(h.name), 'done')],
+    ]),
+    [200, { type: 'preview', preview }],
+    [0, { type: 'blueprint', parts: sampleParts('planned', tools('planned')) }],
+    [0, act('p', b.planned(recipe.name), 'done')],
+    [500, { type: 'progress', step: 'building' }],
+    [0, act('s', r.saving)],
+    [0, { type: 'blueprint', parts: sampleParts('building', tools('building')) }],
+    [1200, { type: 'blueprint', parts: sampleParts('ready', tools('ready')) }],
+    [0, act('s', b.saved, 'done')],
+    [400, { type: 'progress', step: 'testing' }],
+    [0, act('c', r.checking)],
+    [700, act('c', r.checked, 'done')],
+    [400, { type: 'progress', step: 'ready' }],
+    [0, act('d', b.ready, 'done')],
+    [0, { type: 'text', delta: `\n\n${r.ready(recipe.name)}` }],
     [100, { type: 'done' }],
   ];
 }
