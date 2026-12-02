@@ -29,11 +29,19 @@ export interface ListingPatch {
   workflowId?: string | null;
 }
 
+export interface RegisteredListing {
+  listing: ListingRow;
+  heartbeat: HeartbeatRow | null;
+  maker: { name: string | null; handle: string | null };
+}
+
 export interface ListingStoreLike extends DeveloperKeySource, HeartbeatStore {
   developerExists(developerId: string): Promise<boolean>;
   createListing(developerId: string, input: NewListing): Promise<ListingRow>;
   getOwned(developerId: string, listingId: string): Promise<{ listing: ListingRow; heartbeat: HeartbeatRow | null } | undefined>;
   listByDeveloper(developerId: string): Promise<{ listing: ListingRow; heartbeat: HeartbeatRow | null }[]>;
+  /** The directory: every listing registered on AgentDNS, any developer, with its maker's public name and handle. */
+  listRegistered(limit?: number): Promise<RegisteredListing[]>;
   /** Compare-and-set `to` from any state the machine allows; undefined if the listing was not in one. */
   transition(listingId: string, to: ListingStatus, patch?: Partial<Pick<ListingRow, 'entityId'>>): Promise<ListingRow | undefined>;
   /** Claim a stale REGISTERING listing (previous attempt died) for a fresh registration attempt. */
@@ -127,6 +135,18 @@ export class ListingStore implements ListingStoreLike {
       .leftJoin(n8nHeartbeat, eq(n8nHeartbeat.listingId, n8nListing.id))
       .where(eq(n8nListing.developerId, developerId))
       .orderBy(desc(n8nListing.createdAt));
+  }
+
+  async listRegistered(limit = 500): Promise<RegisteredListing[]> {
+    const rows = await this.db
+      .select({ listing: n8nListing, heartbeat: n8nHeartbeat, makerName: developerKey.name, makerHandle: developerKey.username })
+      .from(n8nListing)
+      .leftJoin(n8nHeartbeat, eq(n8nHeartbeat.listingId, n8nListing.id))
+      .leftJoin(developerKey, eq(developerKey.developerId, n8nListing.developerId))
+      .where(isNotNull(n8nListing.entityId))
+      .orderBy(desc(n8nListing.createdAt))
+      .limit(Math.min(Math.max(limit, 1), 1000));
+    return rows.map((r) => ({ listing: r.listing, heartbeat: r.heartbeat, maker: { name: r.makerName ?? null, handle: r.makerHandle ?? null } }));
   }
 
   async transition(listingId: string, to: ListingStatus, patch: Partial<Pick<ListingRow, 'entityId'>> = {}) {

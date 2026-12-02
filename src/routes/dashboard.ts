@@ -224,6 +224,13 @@ export function createDashboardRouter(deps: DashboardDeps): Router {
     res.json(await signer.check(parseSignedApproval(req.body)));
   });
 
+  // The directory: agents other people registered through this Gateway (Studio's Explore). The caller's own are left out.
+  // Public facts only, the same as each agent's card; any signed-in person may read it, like a marketplace.
+  router.get('/directory', async (req, res) => {
+    limit(recordLimiter, 'reads')(req, res);
+    res.json({ agents: await deps.listings().directory(developerOf(req)) });
+  });
+
   router.post('/listings', async (req, res) => {
     const listing = await deps.listings().create(developerOf(req), parseNewListing(req.body));
     res.status(201).json(listing);

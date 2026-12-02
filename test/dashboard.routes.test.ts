@@ -121,3 +121,27 @@ describe('/internal/v1/listings', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('/internal/v1/directory (Explore)', () => {
+  it("lists other developers' registered agents, never the caller's own, drafts or private fields", async () => {
+    const mine = await request(app).post('/internal/v1/listings').set(bearer('zns:dev:alice')).send(body);
+    await request(app).post(`/internal/v1/listings/${mine.body.id}/activate`).set(bearer('zns:dev:alice'));
+    const theirs = await request(app).post('/internal/v1/listings').set(bearer('zns:dev:bob')).send({ ...body, name: 'Bob Weather', priceUsd: '0.07' });
+    const act = await request(app).post(`/internal/v1/listings/${theirs.body.id}/activate`).set(bearer('zns:dev:bob'));
+    await request(app).post('/internal/v1/listings').set(bearer('zns:dev:bob')).send({ ...body, name: 'Bob Draft' });
+
+    const res = await request(app).get('/internal/v1/directory').set(bearer('zns:dev:alice'));
+    expect(res.status).toBe(200);
+    expect(res.body.agents).toHaveLength(1);
+    const [entry] = res.body.agents;
+    expect(entry).toMatchObject({ entityId: act.body.entityId, name: 'Bob Weather', priceUsd: '0.07', online: true, entityUrl: `https://gw.test/a/${act.body.entityId}` });
+    for (const k of ['id', 'developerId', 'webhookUrl', 'workflowId', 'derivedKeyIndex', 'webhookSecretEnc']) expect(entry).not.toHaveProperty(k);
+
+    const bobView = await request(app).get('/internal/v1/directory').set(bearer('zns:dev:bob'));
+    expect(bobView.body.agents.map((a: { name: string }) => a.name)).toEqual(['Weather']);
+  });
+
+  it('needs a signed-in developer', async () => {
+    expect((await request(app).get('/internal/v1/directory')).status).toBe(401);
+  });
+});

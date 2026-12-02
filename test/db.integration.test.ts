@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { developerKey } from '../src/db/dashboard.js';
 import { disconnectDb, getDb } from '../src/db/client.js';
 import { n8nApiKey, n8nDerivationCounter, n8nListing, n8nNonce } from '../src/db/schema.js';
+import { ListingStore } from '../src/services/ListingStore.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -80,5 +81,26 @@ describe.skipIf(!url)('database (Drizzle)', () => {
     expect(first).toHaveLength(1);
     expect(replay).toHaveLength(0);
     await db.delete(n8nNonce).where(eq(n8nNonce.nonce, nonce));
+  });
+
+  it('lists registered listings for the directory with their maker, and leaves out drafts', async () => {
+    const db = getDb();
+    const maker = `dev_dir_${Date.now()}`;
+    await db.insert(developerKey).values({ id: randomUUID(), userId: `u_${maker}`, developerId: maker, publicKey: '', privateKeyEnc: 'x', name: 'Maker Name', username: 'maker-x1' });
+    const entityId = `zns:${randomUUID().replaceAll('-', '')}`;
+    try {
+      await db.insert(n8nListing).values([
+        { developerId: maker, name: 'Registered', summary: 's', category: 'c', tags: [], derivedKeyIndex: 0, entityId, status: 'ACTIVE' },
+        { developerId: maker, name: 'Draft', summary: 's', category: 'c', tags: [], derivedKeyIndex: 1 },
+      ]);
+      const rows = await new ListingStore(db).listRegistered(1000);
+      const mine = rows.filter((r) => r.listing.developerId === maker);
+      expect(mine.map((r) => r.listing.name)).toEqual(['Registered']);
+      expect(mine[0]?.maker).toEqual({ name: 'Maker Name', handle: 'maker-x1' });
+      expect(mine[0]?.heartbeat).toBeNull();
+    } finally {
+      await db.delete(n8nListing).where(eq(n8nListing.developerId, maker));
+      await db.delete(developerKey).where(eq(developerKey.developerId, maker));
+    }
   });
 });

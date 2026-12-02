@@ -51,6 +51,15 @@ export class MemoryStore implements ListingStoreLike {
       .filter((l) => l.developerId === developerId)
       .map((listing) => ({ listing, heartbeat: this.heartbeats.get(listing.id) ?? null }));
   }
+  /** Makers by developer id, for the directory (tests set these). */
+  makers = new Map<string, { name: string | null; handle: string | null }>();
+  async listRegistered(limit = 500) {
+    return [...this.listings.values()]
+      .filter((l) => l.entityId !== null)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit)
+      .map((listing) => ({ listing, heartbeat: this.heartbeats.get(listing.id) ?? null, maker: this.makers.get(listing.developerId) ?? { name: null, handle: null } }));
+  }
   async transition(listingId: string, to: ListingStatus, patch: Partial<Pick<ListingRow, 'entityId'>> = {}) {
     const l = this.listings.get(listingId);
     if (!l || !allowedFrom(to).includes(l.status)) return undefined;

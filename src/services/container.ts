@@ -120,6 +120,7 @@ export function getServices(): Services {
     masterKey,
     allowPrivateWebhooks: config.allowPrivateWebhooks,
     onCreated: (l) => wallet.ensureListingWallet(l),
+    ...(config.x402.inboundPriceUsd ? { defaultPriceUsd: config.x402.inboundPriceUsd } : {}),
   });
 
   const apiKeys = new ApiKeyStore(db);

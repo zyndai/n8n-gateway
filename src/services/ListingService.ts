@@ -28,6 +28,25 @@ export interface ListingView {
   heartbeat: { status: HeartbeatRow['status']; lastBeatAt: Date | null; failCount: number } | null;
 }
 
+/**
+ * One entry of the directory: what any signed-in person may see about an agent someone registered through this Gateway.
+ * Public facts only (the same as its agent card and registry entry): no webhook, workflow, key index or developer id.
+ */
+export interface DirectoryEntry {
+  entityId: string;
+  entityUrl: string;
+  name: string;
+  summary: string;
+  category: string;
+  tags: string[];
+  /** What one call costs, USD: its own price, else the Gateway default. Null when neither is set. */
+  priceUsd: string | null;
+  /** Registered and beating: it can be called now. */
+  online: boolean;
+  maker: { name: string | null; handle: string | null };
+  registeredAt: Date;
+}
+
 export interface ListingUpdate extends ListingPatch {
   /** Decimal USD per inbound call; null resets to the Gateway default (G17). */
   priceUsd?: string | null;
@@ -46,6 +65,8 @@ export interface ListingServiceDeps {
   allowPrivateWebhooks?: boolean;
   /** Runs right after a listing is created: stores the agent's wallet. Best effort; the wallet view repairs a miss. */
   onCreated?: (listing: ListingRow) => Promise<unknown>;
+  /** The price a listing without its own price charges (X402_INBOUND_PRICE_USD), shown in the directory. */
+  defaultPriceUsd?: string;
   log?: Pick<Console, 'info' | 'warn' | 'error'>;
 }
 
@@ -110,6 +131,31 @@ export class ListingService {
 
   async list(developerId: string): Promise<ListingView[]> {
     return (await this.deps.store.listByDeveloper(developerId)).map((r) => this.view(r.listing, r.heartbeat));
+  }
+
+  /**
+   * The directory: every agent registered through this Gateway except the asking developer's own, newest first.
+   * Online ones (ACTIVE with a live heartbeat) come first.
+   */
+  async directory(excludeDeveloperId: string): Promise<DirectoryEntry[]> {
+    const rows = await this.deps.store.listRegistered(500);
+    const out: DirectoryEntry[] = [];
+    for (const { listing: l, heartbeat: hb, maker } of rows) {
+      if (!l.entityId || l.developerId === excludeDeveloperId) continue;
+      out.push({
+        entityId: l.entityId,
+        entityUrl: this.entityUrl(l.entityId),
+        name: l.name,
+        summary: l.summary,
+        category: l.category,
+        tags: l.tags,
+        priceUsd: l.priceUsd ?? this.deps.defaultPriceUsd ?? null,
+        online: l.status === 'ACTIVE' && hb?.status !== 'FAILED' && hb?.status !== 'STOPPED',
+        maker,
+        registeredAt: l.createdAt,
+      });
+    }
+    return out.sort((a, b) => Number(b.online) - Number(a.online));
   }
 
   async get(developerId: string, listingId: string): Promise<ListingView> {
